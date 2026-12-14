@@ -1,0 +1,43 @@
+plugins {
+    id 'sc.loader-conventions'
+    id 'net.fabricmc.fabric-loom'
+}
+
+dependencies {
+    minecraft("com.mojang:minecraft:${minecraft_version}")
+    implementation("net.fabricmc:fabric-loader:${fabric_loader_version}")
+    implementation("net.fabricmc.fabric-api:fabric-api:${fabric_api_version}")
+}
+
+loom {
+    runs {
+        client { client(); setConfigName('Fabric Client'); runDir('runs/client') }
+        server { server(); setConfigName('Fabric Server'); runDir('runs/server'); programArg('--nogui') }
+    }
+}
+
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "${mod_id}-test"
+        enableGameTests = true
+        enableClientGameTests = true
+        eula = true
+    }
+}
+
+// Optional: run the game tests with the slot mods Second Chance supports: ./gradlew :fabric:runGameTest -PslotMods
+// Test runtime only; the built jar does not depend on any of them.
+if (project.hasProperty('slotMods')) {
+    repositories {
+        exclusiveContent {
+            forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+            filter { includeGroup 'maven.modrinth' }
+        }
+    }
+    dependencies {
+        runtimeOnly 'maven.modrinth:trinkets-updated:vL6jFN3i'      // Trinkets Updated 4.3.1+26.4
+        runtimeOnly 'maven.modrinth:ohmega:1JFr304J'                // Ohmega 1.5.23 for Fabric
+        runtimeOnly 'maven.modrinth:forge-config-api-port:SzVdWkgY' // Forge Config API Port 26.4.2, which Ohmega needs
+    }
+}

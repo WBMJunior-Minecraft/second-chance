@@ -1,0 +1,44 @@
+package io.github.wbmjunior.secondchance.gametest;
+
+import io.github.wbmjunior.secondchance.SecondChance;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+
+import java.util.List;
+import java.util.function.Consumer;
+
+/** Every Second Chance GameTest, shared by both loaders (Fabric @GameTest wrappers and SecondChanceNeoForgeGameTests). */
+public final class SecondChanceGameTests {
+    /** 9x6x9 area with a smooth stone floor at y=0. */
+    public static final Identifier STRUCTURE = SecondChance.id("empty");
+
+    public record Test(String name, int maxTicks, Consumer<GameTestHelper> body) {
+        public Identifier id() { return SecondChance.id(name); }
+        public void run(GameTestHelper helper) { body.accept(helper); }
+    }
+
+    private static final List<Test> TESTS = List.of(
+            new Test("death_makes_grave", 40, GraveTests::deathMakesGrave),
+            new Test("keep_inventory_makes_no_grave", 40, GraveTests::keepInventoryMakesNoGrave),
+            new Test("vanishing_items_vanish", 40, GraveTests::vanishingItemsVanish),
+            new Test("carried_item_goes_to_grave", 40, GraveTests::carriedItemGoesToGrave),
+            new Test("claim_puts_items_back", 40, GraveTests::claimPutsItemsBack),
+            new Test("full_inventory_leaves_the_rest", 40, GraveTests::fullInventoryLeavesTheRest),
+            new Test("owner_lock_keeps_others_out", 40, GraveTests::ownerLockKeepsOthersOut),
+            new Test("preview_opens_and_claims", 40, GraveTests::previewOpensAndClaims),
+            new Test("cancelled_death_gives_items_back", 40, GraveTests::cancelledDeathGivesItemsBack),
+            new Test("grave_avoids_blocks_and_prefers_dry_land", 40, GraveTests::graveAvoidsBlocksAndPrefersDryLand),
+            new Test("void_death_lands_in_the_world", 40, GraveTests::voidDeathLandsInTheWorld),
+            new Test("explosions_leave_graves_alone", 40, GraveTests::explosionsLeaveGravesAlone),
+            new Test("graves_survive_saving", 40, GraveTests::gravesSurviveSaving),
+            new Test("mod_slots_round_trip", 40, GraveTests::modSlotsRoundTrip));
+
+    private SecondChanceGameTests() {}
+
+    public static List<Test> all() { return TESTS; }
+
+    public static Test get(String name) {
+        return TESTS.stream().filter(t -> t.name().equals(name)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("No test " + name));
+    }
+}

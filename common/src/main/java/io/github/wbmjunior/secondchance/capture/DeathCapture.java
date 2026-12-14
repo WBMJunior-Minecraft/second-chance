@@ -1,0 +1,167 @@
+package io.github.wbmjunior.secondchance.capture;
+
+import net.minecraft.util.Prediction;
+import io.github.wbmjunior.secondchance.Config;
+import io.github.wbmjunior.secondchance.SecondChance;
+import io.github.wbmjunior.secondchance.grave.GraveService;
+import io.github.wbmjunior.secondchance.grave.SavedStack;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.level.gamerules.GameRules;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Takes a dying player's items before anything else can, in three steps driven by a mixin on ServerPlayer.die:
+ * <ol>
+ * <li>{@link #begin} at the very start of die(): empties every slot (vanilla and mod slots) into a pending list.</li>
+ * <li>{@link #commit} just before vanilla drops death loot: the death is certain now. Experience is taken, and any
+ * item that would still be spawned in the world during the drop step is caught instead.</li>
+ * <li>{@link #finish} when die() returns: places the grave, or, if the death was cancelled before the drop step
+ * (another mod revived the player), gives everything back.</li>
+ * </ol>
+ */
+public final class DeathCapture {
+    private static final class Pending {
+        final List<SavedStack> items = new ArrayList<>();
+        final DamageSource source;
+        boolean committed;
+        int xp;
+
+        Pending(DamageSource source) {
+            this.source = source;
+        }
+    }
+
+    private static final Map<UUID, Pending> PENDING = new HashMap<>();
+    /** The player whose dropped items are being caught right now, or null. Server thread only. */
+    private static ServerPlayer catching;
+
+    private DeathCapture() {}
+
+    public static void begin(ServerPlayer player, DamageSource source) {
+        if (player.isSpectator() || PENDING.containsKey(player.getUUID())) return;
+        ServerLevel level = player.level();
+        if (level.getGameRules().get(GameRules.KEEP_INVENTORY)) return;
+        Pending pending = new Pending(source);
+        PENDING.put(player.getUUID(), pending);
+        try {
+            // Close any open screen first: the item on the cursor and the crafting grid go back or drop, and we catch them.
+            catching = player;
+            player.closeContainer();
+        } catch (RuntimeException e) {
+            SecondChance.LOG.warn("Closing {}'s screen on death failed", player.getScoreboardName(), e);
+        } finally {
+            catching = null;
+        }
+        for (SlotProvider provider : SlotProviders.all()) {
+            try {
+                provider.takeAll(player, pending.items);
+            } catch (RuntimeException | LinkageError e) {
+                SecondChance.LOG.warn("Could not read {} slots of {}", provider.id(), player.getScoreboardName(), e);
+            }
+        }
+        // Vanilla destroys Curse of Vanishing items on death; so do we.
+        pending.items.removeIf(s -> EnchantmentHelper.has(s.stack(), EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP));
+    }
+
+    public static void commit(ServerPlayer player) {
+        Pending pending = PENDING.get(player.getUUID());
+        if (pending == null || pending.committed) return;
+        pending.committed = true;
+        ServerLevel level = player.level();
+        pending.xp = switch (Config.xp) {
+            case VANILLA -> player.getExperienceReward(level, pending.source.getEntity());
+            case ALL -> totalExperience(player);
+            case NONE -> 0;
+        };
+        if (Config.xp != Config.XpMode.NONE) player.skipDropExperience();
+        if (Config.captureOtherDrops) catching = player;
+    }
+
+    public static void endDrops(ServerPlayer player) {
+        if (catching == player) catching = null;
+    }
+
+    public static void finish(ServerPlayer player) {
+        if (catching == player) catching = null;
+        Pending pending = PENDING.remove(player.getUUID());
+        if (pending == null) return;
+        if (pending.committed) {
+            try {
+                GraveService.create(player, pending.items, pending.xp);
+            } catch (RuntimeException e) {
+                SecondChance.LOG.error("Could not make a grave for {}; dropping the items instead", player.getScoreboardName(), e);
+                for (SavedStack s : pending.items) player.drop(s.stack(), true, Prediction.SERVER_ONLY);
+            }
+        } else {
+            giveBack(player, pending.items);
+        }
+    }
+
+    /** Puts items back where they came from, or anywhere in the inventory, or drops them at the player's feet. */
+    public static void giveBack(ServerPlayer player, List<SavedStack> items) {
+        for (SavedStack s : items) {
+            SlotProvider p = SlotProviders.of(s);
+            boolean back = false;
+            try {
+                back = p != null && p.putBack(player, s);
+            } catch (RuntimeException | LinkageError e) {
+                SecondChance.LOG.warn("Could not put an item back into {} slots", p.id(), e);
+            }
+            if (!back) {
+                ItemStack rest = s.stack();
+                InventoryInsert.insert(player.getInventory(), rest);
+                if (!rest.isEmpty()) player.drop(rest, false, Prediction.SERVER_ONLY);
+            }
+        }
+    }
+
+    /** Called for every entity added to a server level. Returns true when the entity was caught and must not be added. */
+    public static boolean catchEntity(ServerLevel level, Entity entity) {
+        ServerPlayer player = catching;
+        if (player == null || player.level() != level || !(entity instanceof ItemEntity item)) return false;
+        Pending pending = PENDING.get(player.getUUID());
+        if (pending == null) return false;
+        ItemStack stack = item.getItem();
+        if (!stack.isEmpty()) pending.items.add(new SavedStack(SavedStack.LOOSE, stack.copy()));
+        return true;
+    }
+
+    /** For loaders that collect death drops in a list first (NeoForge): moves them into the grave. */
+    public static void catchDrops(ServerPlayer player, Collection<ItemEntity> drops) {
+        Pending pending = PENDING.get(player.getUUID());
+        if (pending == null || !pending.committed || !Config.captureOtherDrops) return;
+        for (Iterator<ItemEntity> it = drops.iterator(); it.hasNext(); ) {
+            ItemStack stack = it.next().getItem();
+            if (!stack.isEmpty()) pending.items.add(new SavedStack(SavedStack.LOOSE, stack.copy()));
+            it.remove();
+        }
+    }
+
+    public static boolean isDying(ServerPlayer player) {
+        return PENDING.containsKey(player.getUUID());
+    }
+
+    static int totalExperience(ServerPlayer p) {
+        int level = p.experienceLevel;
+        long total;
+        if (level <= 16) total = (long) level * level + 6L * level;
+        else if (level <= 31) total = (long) (2.5 * level * level - 40.5 * level + 360);
+        else total = (long) (4.5 * level * level - 162.5 * level + 2220);
+        total += Math.round(p.experienceProgress * p.getXpNeededForNextLevel());
+        return (int) Math.min(Integer.MAX_VALUE, total);
+    }
+}

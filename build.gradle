@@ -1,0 +1,6 @@
+// Plugin versions are declared in settings.gradle; conventions live in build-logic/.
+tasks.register('testAll') {
+    group = 'verification'
+    description = 'Runs the GameTests on both loaders.'
+    dependsOn(':fabric:runGameTest', ':neoforge:runGameTestServer')
+}

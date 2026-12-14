@@ -1,0 +1,38 @@
+plugins {
+    id 'sc.loader-conventions'
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    version = project.property('neoforge_version')
+
+    runs {
+        client { client(); gameDirectory = project.file('runs/client') }
+        server { server(); programArgument('--nogui'); gameDirectory = project.file('runs/server') }
+        // Headless: runs every registered GameTest and exits non-zero on failure.
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty('neoforge.enabledGameTestNamespaces', project.property('mod_id').toString())
+        }
+    }
+
+    mods {
+        "${mod_id}" { sourceSet(sourceSets.main) }
+    }
+}
+
+// Optional: run the game tests with the slot mods Second Chance supports: ./gradlew :neoforge:runGameTestServer -PslotMods
+// Test runtime only; the built jar does not depend on any of them.
+if (project.hasProperty('slotMods')) {
+    repositories {
+        exclusiveContent {
+            forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+            filter { includeGroup 'maven.modrinth' }
+        }
+    }
+    dependencies {
+        runtimeOnly 'maven.modrinth:curios:kSx3HRFK'           // Curios 18.0.0-beta.2+26.4
+        runtimeOnly 'maven.modrinth:trinkets-updated:vL6jFN3i' // Trinkets Updated 4.3.1+26.4
+        runtimeOnly 'maven.modrinth:ohmega:pycchso5'           // Ohmega 1.5.23 for NeoForge
+    }
+}

@@ -1,0 +1,336 @@
+package io.github.wbmjunior.secondchance.gametest;
+
+import io.github.wbmjunior.secondchance.SecondChance;
+import io.github.wbmjunior.secondchance.capture.DeathCapture;
+import io.github.wbmjunior.secondchance.grave.GraveBlockEntity;
+import io.github.wbmjunior.secondchance.grave.GravePlacer;
+import io.github.wbmjunior.secondchance.grave.GraveRecord;
+import io.github.wbmjunior.secondchance.grave.GraveService;
+import io.github.wbmjunior.secondchance.grave.GraveStore;
+import io.github.wbmjunior.secondchance.grave.SavedStack;
+import io.github.wbmjunior.secondchance.menu.GraveMenu;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.gametest.framework.GameTestHelper;
+
+import java.util.List;
+
+/** GameTests for dying, the grave block, claiming and the preview screen. */
+final class GraveTests {
+    private GraveTests() {}
+
+    private static final BlockPos STAND = new BlockPos(4, 1, 4);
+
+    /** A mock player standing in the middle of the test area. */
+    @SuppressWarnings("removal")
+    private static ServerPlayer player(GameTestHelper h, BlockPos rel) {
+        ServerPlayer p = h.makeMockServerPlayerInLevel();
+        BlockPos at = h.absolutePos(rel);
+        p.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        // A mock player never sends "loaded", and players are invulnerable until they do.
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        return p;
+    }
+
+    private static void cleanUp(GameTestHelper h, List<ServerPlayer> players) {
+        GraveStore store = GraveStore.of(h.getLevel().getServer());
+        for (ServerPlayer p : players) {
+            for (GraveRecord r : store.ofOwner(p.getUUID())) {
+                store.remove(r.id);
+                if (r.placed && h.getLevel().getBlockState(r.pos).is(SecondChance.GRAVE)) {
+                    r.placed = false;
+                    h.getLevel().removeBlock(r.pos, false);
+                }
+            }
+            h.getLevel().getServer().getPlayerList().remove(p);
+        }
+    }
+
+    private static List<ItemEntity> looseItems(GameTestHelper h) {
+        BlockPos min = h.absolutePos(BlockPos.ZERO);
+        return h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(min).inflate(16));
+    }
+
+    private static void check(GameTestHelper h, boolean ok, String message) {
+        if (!ok) throw h.assertionException(net.minecraft.network.chat.Component.literal(message));
+    }
+
+    private static GraveRecord onlyGrave(GameTestHelper h, ServerPlayer p) {
+        List<GraveRecord> graves = GraveStore.of(h.getLevel().getServer()).ofOwner(p.getUUID());
+        check(h, graves.size() == 1, "expected one grave, found " + graves.size());
+        return graves.getFirst();
+    }
+
+    static void deathMakesGrave(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        Inventory inv = p.getInventory();
+        inv.setItem(3, new ItemStack(Items.DIAMOND, 5));
+        inv.setItem(20, new ItemStack(Items.STONE, 64));
+        inv.setItem(Inventory.INVENTORY_SIZE + 3, new ItemStack(Items.IRON_HELMET));
+        inv.setItem(Inventory.SLOT_OFFHAND, new ItemStack(Items.SHIELD));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.items.size() == 4, "grave holds " + r.items.size() + " stacks, expected 4");
+        check(h, r.placed, "grave block was not placed");
+        check(h, r.pos.equals(h.absolutePos(STAND)), "grave is at " + r.pos + ", not where the player stood (" + h.absolutePos(STAND) + ")");
+        check(h, h.getLevel().getBlockState(r.pos).is(SecondChance.GRAVE), "no grave block at " + r.pos);
+        check(h, h.getLevel().getBlockEntity(r.pos) instanceof GraveBlockEntity be && r.id.equals(be.graveId()), "block does not point at the grave");
+        check(h, looseItems(h).isEmpty(), "items were dropped on the ground");
+        check(h, p.getInventory().isEmpty(), "inventory still holds items");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    static void keepInventoryMakesNoGrave(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        boolean before = level.getGameRules().get(GameRules.KEEP_INVENTORY);
+        level.getGameRules().set(GameRules.KEEP_INVENTORY, true, level.getServer());
+        try {
+            ServerPlayer p = player(h, STAND);
+            p.getInventory().setItem(0, new ItemStack(Items.DIAMOND));
+            h.kill(p);
+            check(h, GraveStore.of(level.getServer()).ofOwner(p.getUUID()).isEmpty(), "a grave was made with keepInventory on");
+            check(h, p.getInventory().getItem(0).is(Items.DIAMOND), "the item left the inventory");
+            cleanUp(h, List.of(p));
+        } finally {
+            level.getGameRules().set(GameRules.KEEP_INVENTORY, before, level.getServer());
+        }
+        h.succeed();
+    }
+
+    static void vanishingItemsVanish(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        ItemStack cursed = new ItemStack(Items.GOLDEN_SWORD);
+        cursed.enchant(h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.VANISHING_CURSE), 1);
+        p.getInventory().setItem(0, cursed);
+        p.getInventory().setItem(1, new ItemStack(Items.APPLE));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.items.size() == 1 && r.items.getFirst().stack().is(Items.APPLE), "the cursed sword reached the grave");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    static void carriedItemGoesToGrave(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        p.containerMenu.setCarried(new ItemStack(Items.EMERALD, 3));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.items.stream().anyMatch(s -> s.stack().is(Items.EMERALD) && s.stack().getCount() == 3), "the carried item was not saved");
+        check(h, looseItems(h).isEmpty(), "the carried item was dropped");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    static void claimPutsItemsBack(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        Inventory inv = p.getInventory();
+        inv.setItem(7, new ItemStack(Items.DIAMOND, 2));
+        inv.setItem(Inventory.INVENTORY_SIZE + 2, new ItemStack(Items.IRON_CHESTPLATE));
+        inv.setItem(Inventory.SLOT_OFFHAND, new ItemStack(Items.TORCH, 10));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        ServerPlayer back = h.getLevel().getServer().getPlayerList().respawn(p, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        // Something already sits in the diamond's old slot: the diamonds must go to a free slot instead.
+        back.getInventory().setItem(7, new ItemStack(Items.DIRT));
+        GraveService.Plan plan = GraveService.plan(back, r);
+        // Counted in items: chestplate 1 + torches 10 go back to their slots, the 2 diamonds to free space.
+        check(h, plan.back() == 11 && plan.free() == 2 && plan.stay() == 0, "plan was " + plan);
+        GraveService.claim(back, r);
+        Inventory now = back.getInventory();
+        check(h, now.getItem(Inventory.INVENTORY_SIZE + 2).is(Items.IRON_CHESTPLATE), "chestplate is not worn again");
+        check(h, now.getItem(Inventory.SLOT_OFFHAND).is(Items.TORCH) && now.getItem(Inventory.SLOT_OFFHAND).getCount() == 10, "torches not in the offhand");
+        check(h, now.countItem(Items.DIAMOND) == 2, "diamonds were lost");
+        check(h, now.getItem(7).is(Items.DIRT), "the dirt was replaced");
+        check(h, GraveStore.of(h.getLevel().getServer()).get(r.id) == null, "the empty grave is still stored");
+        check(h, !h.getLevel().getBlockState(r.pos).is(SecondChance.GRAVE), "the empty grave block is still there");
+        cleanUp(h, List.of(back));
+        h.succeed();
+    }
+
+    static void fullInventoryLeavesTheRest(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        p.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 4));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        ServerPlayer back = h.getLevel().getServer().getPlayerList().respawn(p, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) back.getInventory().setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+        GraveService.claim(back, r);
+        GraveRecord still = GraveStore.of(h.getLevel().getServer()).get(r.id);
+        check(h, still != null && still.itemCount() == 4, "the diamonds should stay in the grave; player has " + back.getInventory().countItem(Items.DIAMOND)
+                + ", offhand " + back.getInventory().getItem(Inventory.SLOT_OFFHAND) + ", grave " + (still == null ? "gone" : still.itemCount()));
+        check(h, h.getLevel().getBlockState(r.pos).is(SecondChance.GRAVE), "the grave block went away with items left");
+        check(h, looseItems(h).isEmpty(), "items were dropped while claiming");
+        cleanUp(h, List.of(back));
+        h.succeed();
+    }
+
+    static void ownerLockKeepsOthersOut(GameTestHelper h) {
+        ServerPlayer owner = player(h, STAND);
+        ServerPlayer other = player(h, STAND.east());
+        owner.getInventory().setItem(0, new ItemStack(Items.GOLD_INGOT));
+        h.kill(owner);
+        GraveRecord r = onlyGrave(h, owner);
+        check(h, GraveService.lockTicksLeft(h.getLevel().getServer(), r) > 5 * 60 * 20 - 40, "lock is not about five minutes");
+        check(h, !GraveService.mayClaim(other, r), "another player may claim a locked grave");
+        check(h, GraveService.claim(other, r) == 0, "another player took items from a locked grave");
+        r.lockedUntil = GraveService.now(h.getLevel().getServer());
+        check(h, GraveService.mayClaim(other, r), "another player may not claim after the lock ends");
+        check(h, GraveService.claim(other, r) == 1, "another player could not claim after the lock");
+        cleanUp(h, List.of(owner, other));
+        h.succeed();
+    }
+
+    static void previewOpensAndClaims(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        p.getInventory().setItem(0, new ItemStack(Items.BREAD, 6));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        ServerPlayer back = h.getLevel().getServer().getPlayerList().respawn(p, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        back.snapTo(r.pos.getX() + 1.5, r.pos.getY(), r.pos.getZ() + 0.5);
+        GraveService.open(back, r.pos);
+        check(h, back.containerMenu instanceof GraveMenu, "the preview did not open");
+        GraveMenu menu = (GraveMenu) back.containerMenu;
+        check(h, menu.getSlot(0).getItem().is(Items.BREAD), "the preview does not show the bread");
+        // Taking an item out of the preview must not work: only the claim button gives items.
+        menu.clicked(0, 0, ContainerInput.PICKUP, back);
+        check(h, menu.getCarried().isEmpty() && back.getInventory().countItem(Items.BREAD) == 0, "an item could be taken out of the preview");
+        menu.clicked(GraveMenu.CLAIM, 0, ContainerInput.PICKUP, back);
+        check(h, back.getInventory().countItem(Items.BREAD) == 6, "the claim button did not give the bread");
+        check(h, GraveStore.of(h.getLevel().getServer()).get(r.id) == null, "the grave is still stored after claiming");
+        cleanUp(h, List.of(back));
+        h.succeed();
+    }
+
+    static void cancelledDeathGivesItemsBack(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        p.getInventory().setItem(5, new ItemStack(Items.ARROW, 30));
+        p.getInventory().setItem(Inventory.INVENTORY_SIZE, new ItemStack(Items.LEATHER_BOOTS));
+        // What happens when another mod cancels the death after it started: nothing was committed, so all goes back.
+        DeathCapture.begin(p, h.getLevel().damageSources().genericKill());
+        check(h, p.getInventory().isEmpty(), "items were not taken at the start of the death");
+        DeathCapture.finish(p);
+        check(h, p.getInventory().getItem(5).is(Items.ARROW) && p.getInventory().getItem(5).getCount() == 30, "arrows not back in their slot");
+        check(h, p.getInventory().getItem(Inventory.INVENTORY_SIZE).is(Items.LEATHER_BOOTS), "boots not back on");
+        check(h, GraveStore.of(h.getLevel().getServer()).ofOwner(p.getUUID()).isEmpty(), "a grave was made for a cancelled death");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    static void graveAvoidsBlocksAndPrefersDryLand(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos start = h.absolutePos(new BlockPos(4, 1, 4));
+        level.setBlockAndUpdate(start, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(start.above(), Blocks.WATER.defaultBlockState());
+        BlockPos found = GravePlacer.find(level, start, 8);
+        check(h, found != null, "no place was found");
+        check(h, !found.equals(start), "the grave would replace stone");
+        check(h, level.getBlockState(found).isAir(), "the grave would go into " + level.getBlockState(found) + " though dry land is near");
+        h.succeed();
+    }
+
+    static void voidDeathLandsInTheWorld(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        ServerLevel level = h.getLevel();
+        p.getInventory().setItem(0, new ItemStack(Items.NETHERITE_INGOT));
+        p.snapTo(p.getX(), level.getMinY() - 40, p.getZ());
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.pos.getY() >= level.getMinY() && r.pos.getY() < level.getMaxY(), "the grave is outside the world at y " + r.pos.getY());
+        check(h, r.itemCount() == 1, "the ingot was lost");
+        check(h, r.placed, "no grave block was placed for a void death above solid ground");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    static void explosionsLeaveGravesAlone(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        p.getInventory().setItem(0, new ItemStack(Items.TNT));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        h.getLevel().explode(null, r.pos.getX() + 0.5, r.pos.getY() + 0.5, r.pos.getZ() + 0.5, 6.0F, Level.ExplosionInteraction.TNT);
+        check(h, h.getLevel().getBlockState(r.pos).is(SecondChance.GRAVE), "the explosion destroyed the grave");
+        check(h, GraveStore.of(h.getLevel().getServer()).get(r.id).itemCount() == 1, "the grave lost items");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    static void gravesSurviveSaving(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        ItemStack named = new ItemStack(Items.DIAMOND_SWORD);
+        named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Old Faithful"));
+        p.getInventory().setItem(0, named);
+        p.getInventory().setItem(Inventory.SLOT_OFFHAND, new ItemStack(Items.SHIELD));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        RegistryOps<Tag> ops = h.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        Tag saved = GraveRecord.CODEC.encodeStart(ops, r).getOrThrow();
+        GraveRecord loaded = GraveRecord.CODEC.parse(ops, saved).getOrThrow();
+        check(h, loaded.id.equals(r.id) && loaded.owner.equals(r.owner) && loaded.pos.equals(r.pos), "ids or position changed");
+        check(h, loaded.lockedUntil == r.lockedUntil && loaded.placed == r.placed && loaded.xp == r.xp, "lock, placement or xp changed");
+        for (int i = 0; i < r.items.size(); i++) {
+            check(h, loaded.items.get(i).slot().equals(r.items.get(i).slot()), "slot keys changed");
+            check(h, ItemStack.matches(loaded.items.get(i).stack(), r.items.get(i).stack()), "item changed: " + loaded.items.get(i).stack());
+        }
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /** Curios, Trinkets Updated and Ohmega: an item in a mod slot goes to the grave, nothing drops, and claiming puts it back in that slot. */
+    static void modSlotsRoundTrip(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        List<net.minecraft.world.item.Item> items = List.of(Items.GOLD_INGOT, Items.EMERALD, Items.AMETHYST_SHARD, Items.LAPIS_LAZULI);
+        java.util.Map<io.github.wbmjunior.secondchance.capture.SlotProvider, SavedStack> placed = new java.util.LinkedHashMap<>();
+        for (io.github.wbmjunior.secondchance.capture.SlotProvider provider : io.github.wbmjunior.secondchance.capture.SlotProviders.all()) {
+            if (provider.id().equals("inv")) continue;
+            List<String> keys = provider.slotKeys(p);
+            check(h, !keys.isEmpty(), provider.id() + " is loaded but the player has no slots from it");
+            SavedStack s = new SavedStack(keys.getFirst(), new ItemStack(items.get(placed.size() % items.size()), 3));
+            check(h, provider.putBack(p, new SavedStack(s.slot(), s.stack().copy())), provider.id() + " would not take an item into " + s.slot());
+            placed.put(provider, s);
+        }
+        SecondChance.LOG.info("Mod slot round trip covers: {}", placed.keySet().stream().map(io.github.wbmjunior.secondchance.capture.SlotProvider::id).toList());
+        if (placed.isEmpty()) {
+            cleanUp(h, List.of(p));
+            h.succeed();
+            return;
+        }
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        for (SavedStack s : placed.values()) {
+            check(h, r.items.stream().anyMatch(g -> g.slot().equals(s.slot()) && ItemStack.matches(g.stack(), s.stack())), "the grave does not hold " + s.slot());
+        }
+        check(h, looseItems(h).isEmpty(), "mod slot items were dropped on the ground");
+        for (var provider : placed.keySet()) {
+            List<SavedStack> left = new java.util.ArrayList<>();
+            provider.takeAll(p, left);
+            check(h, left.isEmpty(), provider.id() + " slots still hold items after death: " + left);
+        }
+        ServerPlayer back = h.getLevel().getServer().getPlayerList().respawn(p, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        GraveService.claim(back, r);
+        for (var e : placed.entrySet()) {
+            List<SavedStack> now = new java.util.ArrayList<>();
+            e.getKey().takeAll(back, now);
+            SavedStack s = e.getValue();
+            check(h, now.stream().anyMatch(g -> g.slot().equals(s.slot()) && ItemStack.matches(g.stack(), s.stack())), s.slot() + " did not get its item back, it holds " + now);
+        }
+        check(h, back.getInventory().isEmpty(), "mod slot items went to the main inventory instead of their slots");
+        cleanUp(h, List.of(back));
+        h.succeed();
+    }
+}

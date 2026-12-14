@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "second_chance-test",
+  "version": "1.0.0",
+  "name": "Second Chance GameTests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "io.github.wbmjunior.secondchance.fabric.gametest.SecondChanceFabricGameTests"
+    ],
+    "fabric-client-gametest": [
+      "io.github.wbmjunior.secondchance.fabric.gametest.client.GraveClientTest"
+    ]
+  },
+  "depends": {
+    "second_chance": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}

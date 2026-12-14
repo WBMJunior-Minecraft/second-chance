@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${version}",
+  "name": "${mod_name}",
+  "description": "${description}",
+  "authors": ["${mod_author}", "${mod_coauthor}"],
+  "license": "${license}",
+  "icon": "assets/second_chance/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["io.github.wbmjunior.secondchance.fabric.SecondChanceFabric"],
+    "client": ["io.github.wbmjunior.secondchance.fabric.SecondChanceFabricClient"]
+  },
+  "mixins": ["second_chance.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "fabric-api": "*",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=${java_version}"
+  }
+}

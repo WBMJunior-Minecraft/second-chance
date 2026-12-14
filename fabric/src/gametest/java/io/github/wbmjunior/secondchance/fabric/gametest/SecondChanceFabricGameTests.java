@@ -1,0 +1,78 @@
+package io.github.wbmjunior.secondchance.fabric.gametest;
+
+import io.github.wbmjunior.secondchance.gametest.SecondChanceGameTests;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+
+/** Fabric wrappers for the shared tests in SecondChanceGameTests: one method per test. */
+public class SecondChanceFabricGameTests {
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void deathMakesGrave(GameTestHelper helper) {
+        SecondChanceGameTests.get("death_makes_grave").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void keepInventoryMakesNoGrave(GameTestHelper helper) {
+        SecondChanceGameTests.get("keep_inventory_makes_no_grave").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void vanishingItemsVanish(GameTestHelper helper) {
+        SecondChanceGameTests.get("vanishing_items_vanish").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void carriedItemGoesToGrave(GameTestHelper helper) {
+        SecondChanceGameTests.get("carried_item_goes_to_grave").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void claimPutsItemsBack(GameTestHelper helper) {
+        SecondChanceGameTests.get("claim_puts_items_back").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void fullInventoryLeavesTheRest(GameTestHelper helper) {
+        SecondChanceGameTests.get("full_inventory_leaves_the_rest").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void ownerLockKeepsOthersOut(GameTestHelper helper) {
+        SecondChanceGameTests.get("owner_lock_keeps_others_out").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void previewOpensAndClaims(GameTestHelper helper) {
+        SecondChanceGameTests.get("preview_opens_and_claims").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void cancelledDeathGivesItemsBack(GameTestHelper helper) {
+        SecondChanceGameTests.get("cancelled_death_gives_items_back").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void graveAvoidsBlocksAndPrefersDryLand(GameTestHelper helper) {
+        SecondChanceGameTests.get("grave_avoids_blocks_and_prefers_dry_land").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void voidDeathLandsInTheWorld(GameTestHelper helper) {
+        SecondChanceGameTests.get("void_death_lands_in_the_world").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void explosionsLeaveGravesAlone(GameTestHelper helper) {
+        SecondChanceGameTests.get("explosions_leave_graves_alone").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void gravesSurviveSaving(GameTestHelper helper) {
+        SecondChanceGameTests.get("graves_survive_saving").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void modSlotsRoundTrip(GameTestHelper helper) {
+        SecondChanceGameTests.get("mod_slots_round_trip").run(helper);
+    }
+}
