@@ -19,6 +19,7 @@ final class SecondChanceNeoForgeGameTests {
 
     static void register(IEventBus modBus) {
         modBus.addListener((RegisterEvent e) -> e.register(Registries.TEST_FUNCTION, helper -> {
+            SecondChanceGameTests.mockConnectionSetup = net.neoforged.neoforge.network.registration.NetworkRegistry::configureMockConnection;
             for (SecondChanceGameTests.Test test : SecondChanceGameTests.all()) helper.register(test.id(), test::run);
         }));
         modBus.addListener((RegisterGameTestsEvent e) -> {

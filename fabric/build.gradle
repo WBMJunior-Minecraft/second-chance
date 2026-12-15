@@ -35,6 +35,8 @@ if (project.hasProperty('slotMods')) {
             filter { includeGroup 'maven.modrinth' }
         }
     }
+    // Trinkets Updated gives players no slots by itself; this test-only data gives them a necklace and a glove slot, and tags the test items as Ohmega accessories.
+    sourceSets.gametest.resources.srcDir 'src/slotModTest/resources'
     dependencies {
         runtimeOnly 'maven.modrinth:trinkets-updated:vL6jFN3i'      // Trinkets Updated 4.3.1+26.4
         runtimeOnly 'maven.modrinth:ohmega:1JFr304J'                // Ohmega 1.5.23 for Fabric

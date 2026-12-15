@@ -9,6 +9,9 @@ import java.util.function.Consumer;
 
 /** Every Second Chance GameTest, shared by both loaders (Fabric @GameTest wrappers and SecondChanceNeoForgeGameTests). */
 public final class SecondChanceGameTests {
+    /** Loaders can set up a mock player's connection before it joins (NeoForge: mark every mod channel as open). */
+    public static java.util.function.Consumer<net.minecraft.network.Connection> mockConnectionSetup = c -> {};
+
     /** 9x6x9 area with a smooth stone floor at y=0. */
     public static final Identifier STRUCTURE = SecondChance.id("empty");
 

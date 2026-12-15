@@ -37,9 +37,21 @@ final class GraveTests {
     private static final BlockPos STAND = new BlockPos(4, 1, 4);
 
     /** A mock player standing in the middle of the test area. */
-    @SuppressWarnings("removal")
     private static ServerPlayer player(GameTestHelper h, BlockPos rel) {
-        ServerPlayer p = h.makeMockServerPlayerInLevel();
+        // Same as GameTestHelper.makeMockServerPlayerInLevel, but lets the loader set up the connection first:
+        // mods like Curios send their own packets as a player joins, and NeoForge refuses them on a bare mock connection.
+        net.minecraft.server.network.CommonListenerCookie cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "test-mock-player"), false);
+        ServerPlayer p = new ServerPlayer(h.getLevel().getServer(), h.getLevel(), cookie.gameProfile(), cookie.clientInformation()) {
+            @Override
+            public net.minecraft.world.level.GameType gameMode() {
+                return net.minecraft.world.level.GameType.CREATIVE;
+            }
+        };
+        net.minecraft.network.Connection connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+        new io.netty.channel.embedded.EmbeddedChannel(connection);
+        SecondChanceGameTests.mockConnectionSetup.accept(connection);
+        h.getLevel().getServer().getPlayerList().placeNewPlayer(connection, p, cookie);
         BlockPos at = h.absolutePos(rel);
         p.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         // A mock player never sends "loaded", and players are invulnerable until they do.
@@ -291,6 +303,38 @@ final class GraveTests {
         h.succeed();
     }
 
+    /** Mods may add their own data to an item when it is equipped (Ohmega does), so compare item and count only. */
+    private static boolean sameItemAndCount(ItemStack a, ItemStack b) {
+        return ItemStack.isSameItem(a, b) && a.getCount() == b.getCount();
+    }
+
+    /**
+     * Ohmega only takes items that are registered accessories, and only in a slot of the item's accessory type.
+     * Registers a test accessory for the item (through Ohmega's own API) and returns a slot it fits in.
+     */
+    private static String ohmegaTestSlot(GameTestHelper h, net.minecraft.world.item.Item item) {
+        try {
+            Class<?> helper = Class.forName("com.swacky.ohmega.api.AccessoryHelper");
+            Class<?> accessory = Class.forName("com.swacky.ohmega.api.IAccessory");
+            if (!(Boolean) helper.getMethod("isItemAccessoryBound", net.minecraft.world.item.Item.class).invoke(null, item)) {
+                Object impl = java.lang.reflect.Proxy.newProxyInstance(accessory.getClassLoader(), new Class<?>[] {accessory},
+                        (proxy, method, args) -> switch (method.getName()) {
+                            case "hashCode" -> System.identityHashCode(proxy);
+                            case "equals" -> proxy == args[0];
+                            case "toString" -> "SecondChanceTestAccessory";
+                            default -> java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args);
+                        });
+                helper.getMethod("bindAccessory", net.minecraft.world.item.Item.class, accessory).invoke(null, item, impl);
+            }
+            Object type = helper.getMethod("getType", net.minecraft.world.item.Item.class).invoke(null, item);
+            List<?> slotTypes = (List<?>) helper.getMethod("getSlotTypes").invoke(null);
+            for (int i = 0; i < slotTypes.size(); i++) if (slotTypes.get(i) == type) return "ohmega#" + i;
+            throw h.assertionException(net.minecraft.network.chat.Component.literal("no Ohmega slot of type " + type + " among " + slotTypes));
+        } catch (ReflectiveOperationException e) {
+            throw h.assertionException(net.minecraft.network.chat.Component.literal("could not set up an Ohmega test accessory: " + e));
+        }
+    }
+
     /** Curios, Trinkets Updated and Ohmega: an item in a mod slot goes to the grave, nothing drops, and claiming puts it back in that slot. */
     static void modSlotsRoundTrip(GameTestHelper h) {
         ServerPlayer p = player(h, STAND);
@@ -300,7 +344,9 @@ final class GraveTests {
             if (provider.id().equals("inv")) continue;
             List<String> keys = provider.slotKeys(p);
             check(h, !keys.isEmpty(), provider.id() + " is loaded but the player has no slots from it");
-            SavedStack s = new SavedStack(keys.getFirst(), new ItemStack(items.get(placed.size() % items.size()), 3));
+            net.minecraft.world.item.Item item = items.get(placed.size() % items.size());
+            String key = provider.id().equals("ohmega") ? ohmegaTestSlot(h, item) : keys.getFirst();
+            SavedStack s = new SavedStack(key, new ItemStack(item, provider.id().equals("ohmega") ? 1 : 3));
             check(h, provider.putBack(p, new SavedStack(s.slot(), s.stack().copy())), provider.id() + " would not take an item into " + s.slot());
             placed.put(provider, s);
         }
@@ -313,7 +359,7 @@ final class GraveTests {
         h.kill(p);
         GraveRecord r = onlyGrave(h, p);
         for (SavedStack s : placed.values()) {
-            check(h, r.items.stream().anyMatch(g -> g.slot().equals(s.slot()) && ItemStack.matches(g.stack(), s.stack())), "the grave does not hold " + s.slot());
+            check(h, r.items.stream().anyMatch(g -> g.slot().equals(s.slot()) && sameItemAndCount(g.stack(), s.stack())), "the grave does not hold " + s.slot() + "; it holds " + r.items + ", loose items: " + looseItems(h).stream().map(e -> e.getItem().toString()).toList());
         }
         check(h, looseItems(h).isEmpty(), "mod slot items were dropped on the ground");
         for (var provider : placed.keySet()) {
@@ -327,7 +373,7 @@ final class GraveTests {
             List<SavedStack> now = new java.util.ArrayList<>();
             e.getKey().takeAll(back, now);
             SavedStack s = e.getValue();
-            check(h, now.stream().anyMatch(g -> g.slot().equals(s.slot()) && ItemStack.matches(g.stack(), s.stack())), s.slot() + " did not get its item back, it holds " + now);
+            check(h, now.stream().anyMatch(g -> g.slot().equals(s.slot()) && sameItemAndCount(g.stack(), s.stack())), s.slot() + " did not get its item back, it holds " + now);
         }
         check(h, back.getInventory().isEmpty(), "mod slot items went to the main inventory instead of their slots");
         cleanUp(h, List.of(back));
