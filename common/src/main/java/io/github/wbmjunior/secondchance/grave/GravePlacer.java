@@ -10,53 +10,35 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 
 /** Finds where a grave goes. */
 public final class GravePlacer {
-    /** Where each player last stood on solid ground, for deaths in the void. Updated once a second. */
-    private static final Map<UUID, GlobalPos> LAST_SAFE = new HashMap<>();
     private static final int[] RINGS = {0, 1, 2, 4, 8, 16, 32, 48, 64};
 
     private GravePlacer() {}
 
-    public static void trackSafeSpot(ServerPlayer player) {
-        if (player.isSpectator() || !player.onGround() || player.isDeadOrDying()) return;
-        BlockPos pos = player.blockPosition();
-        if (pos.getY() <= player.level().getMinY()) return;
-        LAST_SAFE.put(player.getUUID(), GlobalPos.of(player.level().dimension(), pos));
-    }
-
-    public static void forget(UUID player) {
-        LAST_SAFE.remove(player);
-    }
-
     /**
-     * The block to start searching from: where the player died. For a fall into the void it is the player's last
-     * safe spot, else the top of the ground below them, else a known spot in that dimension (the End platform or
-     * the world spawn). Null when there is nowhere sensible, which makes the grave one without a block.
+     * The block to start searching from: where the player died. For a fall into the void it is the same column,
+     * on the ground below if there is any, else the lowest block of the world. Null when there is nowhere sensible,
+     * which makes the grave one without a block.
      */
     public static BlockPos start(ServerPlayer player) {
         ServerLevel level = player.level();
         BlockPos pos = player.blockPosition();
-        if (pos.getY() < level.getMinY()) {
-            pos = voidStart(player, level, pos);
-            if (pos == null) return null;
-        }
+        if (pos.getY() < level.getMinY()) return voidStart(level, pos);
         int y = Math.max(level.getMinY() + 1, Math.min(level.getMaxY() - 1, pos.getY()));
         return new BlockPos(pos.getX(), y, pos.getZ());
     }
 
-    private static BlockPos voidStart(ServerPlayer player, ServerLevel level, BlockPos pos) {
-        GlobalPos safe = LAST_SAFE.get(player.getUUID());
-        if (safe != null && safe.dimension().equals(level.dimension())) return safe.pos();
-        if (level.isLoaded(pos.atY(level.getMinY()))) {
+    private static BlockPos voidStart(ServerLevel level, BlockPos pos) {
+        BlockPos bottom = pos.atY(level.getMinY());
+        if (level.isLoaded(bottom)) {
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
-            if (top > level.getMinY()) return new BlockPos(pos.getX(), top, pos.getZ());
+            // Ground somewhere below: the grave sits on top of it. Nothing at all: the lowest block of the world.
+            return top > level.getMinY() ? new BlockPos(pos.getX(), Math.min(top, level.getMaxY() - 1), pos.getZ()) : bottom;
         }
+        // The column isn't loaded (rare: the player was just in it). Use a known spot in that dimension.
         if (level.dimension().equals(Level.END)) return ServerLevel.END_SPAWN_POINT;
         GlobalPos spawn = level.getRespawnData().globalPos();
         if (spawn.dimension().equals(level.dimension())) return spawn.pos();

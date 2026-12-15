@@ -1,6 +1,5 @@
 package io.github.wbmjunior.secondchance;
 
-import io.github.wbmjunior.secondchance.grave.GravePlacer;
 import io.github.wbmjunior.secondchance.grave.GraveService;
 import io.github.wbmjunior.secondchance.waypoint.GraveMarkers;
 import io.github.wbmjunior.secondchance.waypoint.PrivateWaypoints;
@@ -41,11 +40,6 @@ public final class SecondChanceEvents {
         }
     }
 
-    public static void serverTick(MinecraftServer server) {
-        if (server.getTickCount() % 20 != 0) return;
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) GravePlacer.trackSafeSpot(player);
-    }
-
     public static void playerJoined(ServerPlayer player) {
         PrivateWaypoints.resend(player);
         GraveMarkers.update(player);
@@ -65,6 +59,5 @@ public final class SecondChanceEvents {
 
     public static void playerLeft(ServerPlayer player) {
         PrivateWaypoints.forget(player.getUUID());
-        GravePlacer.forget(player.getUUID());
     }
 }

@@ -6,13 +6,13 @@ For Minecraft 26.4, on Fabric and NeoForge.
 
 ## What it does
 
-- **Your head is the grave.** It holds everything you were carrying: inventory, armor, offhand, the item on your cursor and your experience.
+- **Your head is the grave.** "Grave of" and your name float above it. It holds everything you were carrying: inventory, armor, offhand, the item on your cursor and your experience.
 - **A skull on the locator bar** points to your newest unclaimed grave, in any dimension you are in with it.
 - **Look before you take.** Right-click the grave to see what is inside and where each item will go, then press **Take everything**. Items go back to the slots they came from, armor goes back on, and anything that no longer fits stays in the grave.
 - **Five-minute owner lock.** For five minutes only you can open your grave. After that, anyone can.
 - **Mod slots stay put.** Items in Curios, Trinkets Updated and Ohmega slots go into the grave and back into the same slots, instead of dropping on the ground.
 - **One grave, no duplicates.** Second Chance takes the items before other death-saving mods see them, so nothing is saved twice.
-- **Safe in odd places.** Graves avoid lava and water, find solid ground after a fall into the void, ignore explosions and survive restarts. If there is truly no room for a block, your items are still kept, and `/secondchance claim` gets them back.
+- **Safe in odd places.** Graves avoid lava and water, stay right under you after a fall into the void (at the lowest block if there is nothing below), ignore explosions and survive restarts. If there is truly no room for a block, your items are still kept, and `/secondchance claim` gets them back.
 - **keepInventory** is respected: with it on, no grave is made.
 
 ## Commands

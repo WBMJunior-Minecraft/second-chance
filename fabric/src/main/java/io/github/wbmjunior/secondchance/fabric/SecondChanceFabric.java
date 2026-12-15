@@ -9,7 +9,6 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Registry;
@@ -27,7 +26,6 @@ public final class SecondChanceFabric implements ModInitializer {
 
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> SecondChanceCommand.register(dispatcher));
         ServerLifecycleEvents.SERVER_STARTED.register(SecondChanceEvents::serverStarted);
-        ServerTickEvents.END_SERVER_TICK.register(SecondChanceEvents::serverTick);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> SecondChanceEvents.playerJoined(handler.player));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> SecondChanceEvents.playerLeft(handler.player));
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> SecondChanceEvents.playerRespawned(newPlayer));

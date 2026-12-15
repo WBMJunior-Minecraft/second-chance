@@ -1,6 +1,7 @@
 package io.github.wbmjunior.secondchance.fabric.gametest.client;
 
 import io.github.wbmjunior.secondchance.SecondChance;
+import io.github.wbmjunior.secondchance.grave.GraveBlockEntity;
 import io.github.wbmjunior.secondchance.grave.GraveRecord;
 import io.github.wbmjunior.secondchance.grave.GraveService;
 import io.github.wbmjunior.secondchance.grave.GraveStore;
@@ -19,7 +20,7 @@ import java.util.List;
 
 /**
  * The whole loop in a real client: die with gear, see the head and the locator skull, restart the world,
- * open the preview, take everything back. Screenshots land in fabric/build/run/clientGameTest/screenshots.
+ * open the preview, take everything back. The head carries a "Grave of <name>" label. Screenshots land in fabric/build/run/clientGameTest/screenshots.
  */
 public class GraveClientTest implements FabricClientGameTest {
     @Override
@@ -56,6 +57,11 @@ public class GraveClientTest implements FabricClientGameTest {
             // Walk away and look back at the grave: the head should show, and the skull on the locator bar.
             server.runCommand("tp @a " + (gravePos.getX() + 0.5) + " -60 " + (gravePos.getZ() + 4.5) + " 180 25");
             context.waitTicks(60);
+            BlockPos seen = gravePos;
+            String label = context.computeOnClient(client -> client.level.getBlockEntity(seen) instanceof GraveBlockEntity be && be.label() != null
+                    ? be.label().getString() : null);
+            if (!("Grave of " + context.computeOnClient(client -> client.player.getGameProfile().name())).equals(label))
+                throw new AssertionError("the client shows the label " + label);
             context.takeScreenshot("second-chance-head-and-skull");
             server.runCommand("tp @a " + (gravePos.getX() + 20.5) + " -60 " + (gravePos.getZ() + 0.5) + " 120 0");
             context.waitTicks(40);
