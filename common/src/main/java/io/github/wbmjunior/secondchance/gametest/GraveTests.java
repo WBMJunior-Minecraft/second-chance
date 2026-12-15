@@ -316,7 +316,64 @@ final class GraveTests {
         check(h, r.pos.getY() >= level.getMinY() && r.pos.getY() < level.getMaxY(), "the grave is outside the world at y " + r.pos.getY());
         check(h, r.itemCount() == 1, "the ingot was lost");
         check(h, r.placed, "no grave block was placed for a void death above solid ground");
+        BlockPos fell = h.absolutePos(STAND);
+        check(h, r.pos.getX() == fell.getX() && r.pos.getZ() == fell.getZ(), "the grave is at " + r.pos + ", not above where the player fell");
         cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /** A fall into the void with nothing at all below (like the End away from the islands): the grave goes at the world's lowest block. */
+    static void voidDeathOverNothingLandsAtTheBottom(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos column = h.absolutePos(STAND.offset(2, 0, 2));
+        for (int y = level.getMinY(); y < level.getMaxY(); y++) {
+            BlockPos at = column.atY(y);
+            if (!level.getBlockState(at).isAir()) level.setBlock(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
+        ServerPlayer p = player(h, STAND.offset(2, 0, 2));
+        p.getInventory().setItem(0, new ItemStack(Items.ELYTRA));
+        p.getInventory().setItem(9, new ItemStack(Items.ENDER_PEARL, 16));
+        p.snapTo(column.getX() + 0.5, level.getMinY() - 40, column.getZ() + 0.5);
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.itemCount() == 17, "items were lost: the grave holds " + r.itemCount());
+        check(h, r.placed && level.getBlockState(r.pos).is(SecondChance.GRAVE), "no grave block was placed");
+        check(h, r.pos.equals(column.atY(level.getMinY())), "the grave is at " + r.pos + ", expected the lowest block above the fall, " + column.atY(level.getMinY()));
+        check(h, looseItems(h).isEmpty(), "items were dropped");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /** The case from play testing: falling into the End's void far from the islands. */
+    static void endVoidDeathLandsUnderTheFall(GameTestHelper h) {
+        ServerLevel end = h.getLevel().getServer().getLevel(Level.END);
+        if (end == null) {
+            h.succeed();
+            return;
+        }
+        BlockPos column = new BlockPos(-122, end.getMinY(), -499);
+        end.getChunk(column.getX() >> 4, column.getZ() >> 4);
+        // The test world's End is flat; clear the column so it is open void, as away from the islands.
+        for (int y = end.getMinY(); y < end.getMaxY(); y++) {
+            if (!end.getBlockState(column.atY(y)).isAir()) end.setBlock(column.atY(y), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
+        ServerPlayer p = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL);
+        p.getInventory().setItem(0, new ItemStack(Items.DIAMOND_PICKAXE));
+        p.teleportTo(end, column.getX() + 0.5, end.getMinY() - 40, column.getZ() + 0.5, java.util.Set.of(), 0, 0, true);
+        check(h, p.level() == end, "the test player did not reach the End");
+        // Changing dimension makes a player invulnerable until the client confirms the move and says it has loaded.
+        p.hasChangedDimension();
+        p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());
+        p.hurtServer(end, end.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
+        check(h, p.isDeadOrDying(), "the test player did not die in the End");
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.dimension.equals(Level.END), "the grave is in " + r.dimension.identifier());
+        check(h, r.itemCount() == 1, "the pickaxe was lost");
+        check(h, r.placed && end.getBlockState(r.pos).is(SecondChance.GRAVE), "no grave block was placed in the End");
+        check(h, r.pos.equals(column), "the grave is at " + r.pos + ", expected the lowest block under the fall, " + column);
+        GraveStore.of(h.getLevel().getServer()).remove(r.id);
+        end.removeBlock(r.pos, false);
+        h.getLevel().getServer().getPlayerList().remove(p);
         h.succeed();
     }
 

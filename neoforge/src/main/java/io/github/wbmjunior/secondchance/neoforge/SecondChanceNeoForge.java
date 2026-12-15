@@ -17,7 +17,6 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /** NeoForge entry point: registers the grave and forwards NeoForge events to the shared handlers. */
@@ -34,7 +33,6 @@ public final class SecondChanceNeoForge {
 
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> SecondChanceCommand.register(e.getDispatcher()));
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> SecondChanceEvents.serverStarted(e.getServer()));
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> SecondChanceEvents.serverTick(e.getServer()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> SecondChanceEvents.playerJoined(e.getEntity()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> SecondChanceEvents.playerLeft(e.getEntity()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent e) -> SecondChanceEvents.playerRespawned(e.getEntity()));

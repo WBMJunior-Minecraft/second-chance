@@ -89,13 +89,13 @@ Why a saved file and not the block: the locator bar needs grave positions while 
 
 **Server restarts:** the file is saved with the world; nothing is lost. The owner lock is measured in game time, so it doesn't run down while the server is off.
 
-**Unloaded chunks:** placing a grave happens while the player stands there, so the chunk is loaded. The void fallback position (below) can be far away; we load that one chunk for the placement.
+**Unloaded chunks:** placing a grave happens while the player stands there, so the chunk is loaded. A void death uses the column the player fell down, which is loaded too.
 
 ### 5. Where the grave goes
 
 Start at the block where the player died, then:
 
-1. **Void deaths** (below the world's minimum height): use the last safe spot the player stood on in this dimension (tracked every second: on the ground, not in lava or fire). If there's none, use the world spawn column clamped into the build height.
+1. **Void deaths** (below the world's minimum height): stay in the column the player fell down. If there is ground anywhere below, the grave goes on top of it; if there is nothing (the End away from the islands), it goes at the lowest block of the world, right under the fall. Only if that column isn't loaded does it fall back to the End platform or the world spawn.
 2. **Above the build limit** (rare, e.g. flying with elytra): clamp down into the world.
 3. **Search** outwards from that spot for the nearest position that is air or a replaceable plant/snow layer, not another grave, inside the world border and the build height. Dry spots win over spots in water or lava; spots in lava are used only when nothing else is near.
 4. Search distance grows in steps: 4, 8, 16, then 32 blocks. That almost always finds air.
@@ -155,7 +155,7 @@ Right-clicking the grave opens a preview screen:
 
 | Case | Behaviour |
 |---|---|
-| Void death | Last safe spot in that dimension, then search |
+| Void death | Same column: on the ground below, else the world's lowest block |
 | Lava death | Nearest dry spot; lava only as last resort |
 | No valid block | Virtual grave, claim by command near the spot |
 | Explosions, Wither, Dragon, pistons, fluids, Endermen, fire | Grave unaffected |
@@ -175,7 +175,7 @@ Right-clicking the grave opens a preview screen:
 
 ### 11. Testing plan
 
-- **GameTests on both loaders** (headless): capture fills a grave and empties the player; claim restores slots; full inventory leaves leftovers in the grave; owner lock blocks others and expires; explosion and piston leave the grave; void death uses the last safe spot; keepInventory makes no grave; a drop spawned by "another mod" during the drop step ends up in the grave; a cancelled death (NeoForge) restores items.
+- **GameTests on both loaders** (headless): capture fills a grave and empties the player; claim restores slots; full inventory leaves leftovers in the grave; owner lock blocks others and expires; explosion and piston leave the grave; void death lands in the column of the fall (on ground, or at the bottom of an empty column, including the End); keepInventory makes no grave; a drop spawned by "another mod" during the drop step ends up in the grave; a cancelled death (NeoForge) restores items.
 - **Client check under Xvfb:** the head renders, the preview opens, the skull shows on the locator bar (screenshots).
 - **Curios/Accessories on 26.4:** test with the real mods if their 26.4 builds exist and can be downloaded here.
 - Wesley tries the jars before anything goes public (it has UI).

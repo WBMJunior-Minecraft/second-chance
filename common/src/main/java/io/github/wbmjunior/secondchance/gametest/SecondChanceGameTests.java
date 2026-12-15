@@ -33,6 +33,8 @@ public final class SecondChanceGameTests {
             new Test("cancelled_death_gives_items_back", 40, GraveTests::cancelledDeathGivesItemsBack),
             new Test("grave_avoids_blocks_and_prefers_dry_land", 40, GraveTests::graveAvoidsBlocksAndPrefersDryLand),
             new Test("void_death_lands_in_the_world", 40, GraveTests::voidDeathLandsInTheWorld),
+            new Test("void_death_over_nothing_lands_at_the_bottom", 40, GraveTests::voidDeathOverNothingLandsAtTheBottom),
+            new Test("end_void_death_lands_under_the_fall", 40, GraveTests::endVoidDeathLandsUnderTheFall),
             new Test("explosions_leave_graves_alone", 40, GraveTests::explosionsLeaveGravesAlone),
             new Test("graves_survive_saving", 40, GraveTests::gravesSurviveSaving),
             new Test("mod_slots_round_trip", 40, GraveTests::modSlotsRoundTrip));

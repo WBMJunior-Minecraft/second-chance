@@ -12,7 +12,7 @@ For Minecraft 26.4, on Fabric and NeoForge.
 - **Five-minute owner lock.** For five minutes only you can open your grave. After that, anyone can.
 - **Mod slots stay put.** Items in Curios, Trinkets Updated and Ohmega slots go into the grave and back into the same slots, instead of dropping on the ground.
 - **One grave, no duplicates.** Second Chance takes the items before other death-saving mods see them, so nothing is saved twice.
-- **Safe in odd places.** Graves avoid lava and water, find solid ground after a fall into the void, ignore explosions and survive restarts. If there is truly no room for a block, your items are still kept, and `/secondchance claim` gets them back.
+- **Safe in odd places.** Graves avoid lava and water, stay right under you after a fall into the void (at the lowest block if there is nothing below), ignore explosions and survive restarts. If there is truly no room for a block, your items are still kept, and `/secondchance claim` gets them back.
 - **keepInventory** is respected: with it on, no grave is made.
 
 ## Commands

@@ -67,6 +67,16 @@ public class SecondChanceFabricGameTests {
     }
 
     @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void voidDeathOverNothingLandsAtTheBottom(GameTestHelper helper) {
+        SecondChanceGameTests.get("void_death_over_nothing_lands_at_the_bottom").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void endVoidDeathLandsUnderTheFall(GameTestHelper helper) {
+        SecondChanceGameTests.get("end_void_death_lands_under_the_fall").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
     public void explosionsLeaveGravesAlone(GameTestHelper helper) {
         SecondChanceGameTests.get("explosions_leave_graves_alone").run(helper);
     }
