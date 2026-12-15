@@ -55,7 +55,7 @@ scripts/run-client-xvfb.sh                        # real client test with screen
 
 ## Authors
 
-WBMJunior (Wesley) and Claude.
+WBMJunior and Claude.
 
 ## License
 
