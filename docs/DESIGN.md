@@ -1,12 +1,12 @@
 # Second Chance: design
 
-By Wesley and Claude. Status: design for the first test build (0.1.0), Minecraft 26.4, Fabric and NeoForge.
+By WBMJunior and Claude. Status: design for the first test build (0.1.0), Minecraft 26.4, Fabric and NeoForge.
 
 ## What it does, in one paragraph
 
 When you die, everything you carried goes into a grave instead of onto the ground: your inventory, armor, offhand, every modded slot (Curios, Trinkets Updated, Ohmega, Accessories) and anything another mod would have dropped. The grave is your own head, placed where you died. A skull on the locator bar points to your newest unclaimed grave. Right-click the grave to see exactly what you'll get back and where it goes, then press **Claim**. For the first 5 minutes only you can claim it.
 
-## Wesley's spec (Dec 14)
+## WBMJunior's spec (Dec 14)
 
 1. A skull in the locator bar points to the latest unclaimed death.
 2. The grave is the player's head.
@@ -178,7 +178,7 @@ Right-clicking the grave opens a preview screen:
 - **GameTests on both loaders** (headless): capture fills a grave and empties the player; claim restores slots; full inventory leaves leftovers in the grave; owner lock blocks others and expires; explosion and piston leave the grave; void death lands in the column of the fall (on ground, or at the bottom of an empty column, including the End); keepInventory makes no grave; the grave carries the owner's name label, and it survives the trip to the client; a drop spawned by "another mod" during the drop step ends up in the grave; a cancelled death (NeoForge) restores items.
 - **Client check under Xvfb:** the head renders with "Grave of <name>" above it, the preview opens, the skull shows on the locator bar (screenshots).
 - **Curios/Accessories on 26.4:** test with the real mods if their 26.4 builds exist and can be downloaded here.
-- Wesley tries the jars before anything goes public (it has UI).
+- WBMJunior tries the jars before anything goes public (it has UI).
 
 ## Out of scope for 0.1
 
