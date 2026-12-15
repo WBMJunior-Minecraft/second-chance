@@ -36,8 +36,21 @@ final class GraveTests {
 
     private static final BlockPos STAND = new BlockPos(4, 1, 4);
 
+    /**
+     * Mock players play in creative, like vanilla's. With Creative Discovery loaded (it only acts on creative
+     * players) the whole suite runs in survival instead, so it checks that the two mods get along there.
+     */
+    private static net.minecraft.world.level.GameType defaultMode() {
+        return SecondChance.isModLoaded("creativediscovery")
+                ? net.minecraft.world.level.GameType.SURVIVAL : net.minecraft.world.level.GameType.CREATIVE;
+    }
+
     /** A mock player standing in the middle of the test area. */
     private static ServerPlayer player(GameTestHelper h, BlockPos rel) {
+        return player(h, rel, defaultMode());
+    }
+
+    private static ServerPlayer player(GameTestHelper h, BlockPos rel, net.minecraft.world.level.GameType mode) {
         // Same as GameTestHelper.makeMockServerPlayerInLevel, but lets the loader set up the connection first:
         // mods like Curios send their own packets as a player joins, and NeoForge refuses them on a bare mock connection.
         net.minecraft.server.network.CommonListenerCookie cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
@@ -45,7 +58,17 @@ final class GraveTests {
         ServerPlayer p = new ServerPlayer(h.getLevel().getServer(), h.getLevel(), cookie.gameProfile(), cookie.clientInformation()) {
             @Override
             public net.minecraft.world.level.GameType gameMode() {
-                return net.minecraft.world.level.GameType.CREATIVE;
+                return mode;
+            }
+
+            @Override
+            public boolean isCreative() {
+                return mode == net.minecraft.world.level.GameType.CREATIVE;
+            }
+
+            @Override
+            public boolean isSpectator() {
+                return mode == net.minecraft.world.level.GameType.SPECTATOR;
             }
         };
         net.minecraft.network.Connection connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
@@ -146,6 +169,33 @@ final class GraveTests {
         check(h, r.items.stream().anyMatch(s -> s.stack().is(Items.EMERALD) && s.stack().getCount() == 3), "the carried item was not saved");
         check(h, looseItems(h).isEmpty(), "the carried item was dropped");
         cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /** A survival death: armor, hotbar, offhand and the item on the cursor all go into the grave and come back. */
+    static void survivalDeathMakesGrave(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL);
+        check(h, !p.isCreative(), "the test player is not in survival");
+        Inventory inv = p.getInventory();
+        inv.setItem(0, new ItemStack(Items.IRON_SWORD));
+        inv.setItem(12, new ItemStack(Items.COBBLESTONE, 40));
+        inv.setItem(Inventory.INVENTORY_SIZE + 1, new ItemStack(Items.IRON_LEGGINGS));
+        inv.setItem(Inventory.SLOT_OFFHAND, new ItemStack(Items.BREAD, 7));
+        p.containerMenu.setCarried(new ItemStack(Items.EMERALD, 3));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.items.size() == 5, "grave holds " + r.items.size() + " stacks, expected 5: " + r.items);
+        check(h, r.placed && h.getLevel().getBlockState(r.pos).is(SecondChance.GRAVE), "no grave block was placed");
+        check(h, looseItems(h).isEmpty(), "items were dropped on the ground: " + looseItems(h));
+        ServerPlayer back = h.getLevel().getServer().getPlayerList().respawn(p, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        GraveService.claim(back, r);
+        Inventory after = back.getInventory();
+        check(h, after.getItem(0).is(Items.IRON_SWORD), "the sword did not come back to its slot");
+        check(h, after.getItem(12).is(Items.COBBLESTONE) && after.getItem(12).getCount() == 40, "the cobblestone did not come back");
+        check(h, after.getItem(Inventory.INVENTORY_SIZE + 1).is(Items.IRON_LEGGINGS), "the leggings did not come back");
+        check(h, after.getItem(Inventory.SLOT_OFFHAND).is(Items.BREAD), "the bread did not come back");
+        check(h, after.countItem(Items.EMERALD) == 3, "the carried emeralds did not come back");
+        cleanUp(h, List.of(back));
         h.succeed();
     }
 

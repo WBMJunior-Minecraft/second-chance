@@ -43,3 +43,12 @@ if (project.hasProperty('slotMods')) {
         runtimeOnly 'maven.modrinth:forge-config-api-port:SzVdWkgY' // Forge Config API Port 26.4.2, which Ohmega needs
     }
 }
+
+// Optional: run the game tests next to a Creative Discovery jar, for example
+// ./gradlew :fabric:runGameTest -PcreativeDiscovery=/path/to/creativediscovery-fabric-26.4.jar
+// With it loaded the tests play in survival. Test runtime only; the built jar does not depend on it.
+if (project.hasProperty('creativeDiscovery')) {
+    dependencies {
+        runtimeOnly files(project.property('creativeDiscovery'))
+    }
+}

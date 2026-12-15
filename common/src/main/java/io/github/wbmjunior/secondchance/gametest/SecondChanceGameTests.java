@@ -22,6 +22,7 @@ public final class SecondChanceGameTests {
 
     private static final List<Test> TESTS = List.of(
             new Test("death_makes_grave", 40, GraveTests::deathMakesGrave),
+            new Test("survival_death_makes_grave", 40, GraveTests::survivalDeathMakesGrave),
             new Test("keep_inventory_makes_no_grave", 40, GraveTests::keepInventoryMakesNoGrave),
             new Test("vanishing_items_vanish", 40, GraveTests::vanishingItemsVanish),
             new Test("carried_item_goes_to_grave", 40, GraveTests::carriedItemGoesToGrave),

@@ -38,3 +38,12 @@ if (project.hasProperty('slotMods')) {
         // Ohmega 1.5.23 for NeoForge (pycchso5) is left out: it crashes on every respawn with this NeoForge build.
     }
 }
+
+// Optional: run the game tests next to a Creative Discovery jar, for example
+// ./gradlew :neoforge:runGameTestServer -PcreativeDiscovery=/path/to/creativediscovery-neoforge-26.4.jar
+// With it loaded the tests play in survival. Test runtime only; the built jar does not depend on it.
+if (project.hasProperty('creativeDiscovery')) {
+    dependencies {
+        runtimeOnly files(project.property('creativeDiscovery'))
+    }
+}

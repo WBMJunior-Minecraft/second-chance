@@ -12,6 +12,11 @@ public class SecondChanceFabricGameTests {
     }
 
     @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void survivalDeathMakesGrave(GameTestHelper helper) {
+        SecondChanceGameTests.get("survival_death_makes_grave").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
     public void keepInventoryMakesNoGrave(GameTestHelper helper) {
         SecondChanceGameTests.get("keep_inventory_makes_no_grave").run(helper);
     }
