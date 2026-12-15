@@ -6,7 +6,7 @@ For Minecraft 26.4, on Fabric and NeoForge.
 
 ## What it does
 
-- **Your head is the grave.** It holds everything you were carrying: inventory, armor, offhand, the item on your cursor and your experience.
+- **Your head is the grave.** "Grave of" and your name float above it. It holds everything you were carrying: inventory, armor, offhand, the item on your cursor and your experience.
 - **A skull on the locator bar** points to your newest unclaimed grave, in any dimension you are in with it.
 - **Look before you take.** Right-click the grave to see what is inside and where each item will go, then press **Take everything**. Items go back to the slots they came from, armor goes back on, and anything that no longer fits stays in the grave.
 - **Five-minute owner lock.** For five minutes only you can open your grave. After that, anyone can.

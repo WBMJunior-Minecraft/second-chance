@@ -67,7 +67,7 @@ Goal: exactly one copy of every item, and that copy is in our grave.
 
 ### 3. The grave block
 
-A custom block, `second_chance:grave`, that looks exactly like the owner's player head. It reuses vanilla's head model and the owner's skin; no new art.
+A custom block, `second_chance:grave`, that looks exactly like the owner's player head. It reuses vanilla's head model and the owner's skin; no new art. "Grave of <name>" floats above it, drawn like a player's name tag (it faces you and shows faintly through blocks). The name travels to clients in the block's update data, so it needs no extra packet and nothing to clean up.
 
 - **Unbreakable by hand and tools**, like bedrock in survival. The only way to empty it is Claim.
 - **Blast resistance like bedrock**, immune to the Wither and the Ender Dragon (block tags), cannot be pushed or pulled by pistons, not flammable, not replaceable by fluids, not holdable by Endermen. Hoppers can't reach it (it isn't a container).
@@ -175,8 +175,8 @@ Right-clicking the grave opens a preview screen:
 
 ### 11. Testing plan
 
-- **GameTests on both loaders** (headless): capture fills a grave and empties the player; claim restores slots; full inventory leaves leftovers in the grave; owner lock blocks others and expires; explosion and piston leave the grave; void death lands in the column of the fall (on ground, or at the bottom of an empty column, including the End); keepInventory makes no grave; a drop spawned by "another mod" during the drop step ends up in the grave; a cancelled death (NeoForge) restores items.
-- **Client check under Xvfb:** the head renders, the preview opens, the skull shows on the locator bar (screenshots).
+- **GameTests on both loaders** (headless): capture fills a grave and empties the player; claim restores slots; full inventory leaves leftovers in the grave; owner lock blocks others and expires; explosion and piston leave the grave; void death lands in the column of the fall (on ground, or at the bottom of an empty column, including the End); keepInventory makes no grave; the grave carries the owner's name label, and it survives the trip to the client; a drop spawned by "another mod" during the drop step ends up in the grave; a cancelled death (NeoForge) restores items.
+- **Client check under Xvfb:** the head renders with "Grave of <name>" above it, the preview opens, the skull shows on the locator bar (screenshots).
 - **Curios/Accessories on 26.4:** test with the real mods if their 26.4 builds exist and can be downloaded here.
 - Wesley tries the jars before anything goes public (it has UI).
 

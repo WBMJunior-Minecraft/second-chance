@@ -82,6 +82,11 @@ public class SecondChanceFabricGameTests {
     }
 
     @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void graveShowsOwnerName(GameTestHelper helper) {
+        SecondChanceGameTests.get("grave_shows_owner_name").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
     public void gravesSurviveSaving(GameTestHelper helper) {
         SecondChanceGameTests.get("graves_survive_saving").run(helper);
     }

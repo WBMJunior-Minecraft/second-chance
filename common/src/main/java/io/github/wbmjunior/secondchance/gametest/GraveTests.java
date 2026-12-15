@@ -389,6 +389,33 @@ final class GraveTests {
         h.succeed();
     }
 
+    /** The head shows "Grave of <name>" above it, and the name reaches the client in the block's update data. */
+    static void graveShowsOwnerName(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        p.getInventory().setItem(0, new ItemStack(Items.DIAMOND));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        String name = p.getGameProfile().name();
+        check(h, h.getLevel().getBlockEntity(r.pos) instanceof GraveBlockEntity, "no grave block entity at " + r.pos);
+        GraveBlockEntity be = (GraveBlockEntity) h.getLevel().getBlockEntity(r.pos);
+        checkLabel(h, be.label(), name, "server");
+        // What the client gets: a fresh block entity loaded from the update tag, like the client builds it.
+        net.minecraft.nbt.CompoundTag sent = be.getUpdateTag(h.getLevel().registryAccess());
+        GraveBlockEntity client = new GraveBlockEntity(r.pos, be.getBlockState());
+        client.loadCustomOnly(net.minecraft.world.level.storage.TagValueInput.create(
+                net.minecraft.util.ProblemReporter.DISCARDING, h.getLevel().registryAccess(), sent));
+        checkLabel(h, client.label(), name, "client copy");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    private static void checkLabel(GameTestHelper h, net.minecraft.network.chat.@org.jspecify.annotations.Nullable Component label, String name, String where) {
+        check(h, label != null, "no name label on the " + where);
+        check(h, label.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                && t.getKey().equals("second_chance.title") && t.getArgs().length == 1 && String.valueOf(t.getArgs()[0]).equals(name),
+                "label on the " + where + " is " + label + ", expected Grave of " + name);
+    }
+
     static void gravesSurviveSaving(GameTestHelper h) {
         ServerPlayer p = player(h, STAND);
         ItemStack named = new ItemStack(Items.DIAMOND_SWORD);

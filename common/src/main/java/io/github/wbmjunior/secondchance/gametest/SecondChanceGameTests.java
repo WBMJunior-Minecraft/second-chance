@@ -36,6 +36,7 @@ public final class SecondChanceGameTests {
             new Test("void_death_over_nothing_lands_at_the_bottom", 40, GraveTests::voidDeathOverNothingLandsAtTheBottom),
             new Test("end_void_death_lands_under_the_fall", 40, GraveTests::endVoidDeathLandsUnderTheFall),
             new Test("explosions_leave_graves_alone", 40, GraveTests::explosionsLeaveGravesAlone),
+            new Test("grave_shows_owner_name", 40, GraveTests::graveShowsOwnerName),
             new Test("graves_survive_saving", 40, GraveTests::gravesSurviveSaving),
             new Test("mod_slots_round_trip", 40, GraveTests::modSlotsRoundTrip));
 

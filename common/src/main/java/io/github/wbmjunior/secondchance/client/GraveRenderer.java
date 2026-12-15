@@ -12,13 +12,14 @@ import net.minecraft.client.renderer.blockentity.SkullBlockRenderer;
 import net.minecraft.client.renderer.blockentity.state.SkullBlockRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.component.ResolvableProfile;
 import net.minecraft.world.level.block.SkullBlock;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/** Draws the grave as its owner's head, the same way a placed player head is drawn. */
-public class GraveRenderer implements BlockEntityRenderer<GraveBlockEntity, SkullBlockRenderState> {
+/** Draws the grave as its owner's head, the same way a placed player head is drawn, with the owner's name above it. */
+public class GraveRenderer implements BlockEntityRenderer<GraveBlockEntity, GraveRenderer.State> {
     private final SkullModelBase model;
     private final PlayerSkinRenderCache skins;
 
@@ -27,13 +28,21 @@ public class GraveRenderer implements BlockEntityRenderer<GraveBlockEntity, Skul
         this.skins = context.playerSkinRenderCache();
     }
 
-    @Override
-    public SkullBlockRenderState createRenderState() {
-        return new SkullBlockRenderState();
+    /** Where the owner's name floats: centered, a little above the top of the head (the name tag adds half a block). */
+    private static final Vec3 LABEL_AT = new Vec3(0.5, 0.25, 0.5);
+
+    /** A head's render state plus the floating "Grave of <name>" text. */
+    public static class State extends SkullBlockRenderState {
+        public @Nullable Component label;
     }
 
     @Override
-    public void extractRenderState(GraveBlockEntity grave, SkullBlockRenderState state, float partialTicks, Vec3 camera,
+    public State createRenderState() {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(GraveBlockEntity grave, State state, float partialTicks, Vec3 camera,
                                    ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(grave, state, partialTicks, camera, breakProgress);
         state.animationProgress = 0.0F;
@@ -41,13 +50,16 @@ public class GraveRenderer implements BlockEntityRenderer<GraveBlockEntity, Skul
         state.skullType = SkullBlock.Types.PLAYER;
         ResolvableProfile owner = grave.owner();
         state.renderType = owner != null ? skins.getOrDefault(owner).renderType() : SkullBlockRenderer.getSkullRenderType(SkullBlock.Types.PLAYER, null);
+        state.label = grave.label();
     }
 
     @Override
-    public void submit(SkullBlockRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+    public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
         poseStack.pushPose();
         poseStack.mulPose(state.transformation);
         SkullBlockRenderer.submitSkull(state.animationProgress, poseStack, collector, state.lightCoords, model, state.renderType, 0, state.breakProgress);
         poseStack.popPose();
+        // Drawn like a player's name tag: faces the camera, readable through blocks, faint when hidden.
+        if (state.label != null) collector.submitNameTag(poseStack, LABEL_AT, 0, state.label, true, state.lightCoords, camera);
     }
 }

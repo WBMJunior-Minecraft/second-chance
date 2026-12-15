@@ -5,7 +5,6 @@ import io.github.wbmjunior.secondchance.client.GraveRenderer;
 import io.github.wbmjunior.secondchance.grave.GraveBlockEntity;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.renderer.blockentity.state.SkullBlockRenderState;
 import net.minecraft.core.Registry;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
 
@@ -13,7 +12,7 @@ import net.minecraft.client.core.registries.BuiltInClientRegistries;
 public final class SecondChanceFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        BlockEntityRendererProvider<GraveBlockEntity, SkullBlockRenderState> provider = GraveRenderer::new;
+        BlockEntityRendererProvider<GraveBlockEntity, GraveRenderer.State> provider = GraveRenderer::new;
         Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER, ModContent.GRAVE_ID, provider);
     }
 }

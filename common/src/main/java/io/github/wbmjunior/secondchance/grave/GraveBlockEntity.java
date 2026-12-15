@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.component.ResolvableProfile;
@@ -16,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
 
-/** Remembers which grave record this block belongs to, and whose head to draw. */
+/** Remembers which grave record this block belongs to, and whose head and name to draw. */
 public class GraveBlockEntity extends BlockEntity {
     private @Nullable UUID graveId;
     private @Nullable ResolvableProfile owner;
@@ -37,6 +38,12 @@ public class GraveBlockEntity extends BlockEntity {
 
     public @Nullable ResolvableProfile owner() {
         return owner;
+    }
+
+    /** The floating text above the head: "Grave of <name>", or null when the owner's name is unknown. */
+    public @Nullable Component label() {
+        if (owner == null) return null;
+        return owner.name().map(name -> (Component) Component.translatable("second_chance.title", name)).orElse(null);
     }
 
     @Override
