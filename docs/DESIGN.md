@@ -130,14 +130,14 @@ Right-clicking the grave opens a preview screen:
   4. experience is added.
 - If everything was taken, the grave block disappears and the record is closed.
 
-**Owner lock:** for 5 minutes (game time, configurable) after death only the owner can open and claim the grave. Anyone else gets "This grave belongs to Steve. It unlocks in 3:12." After that anyone can claim it. Ops can always look (preview only) and can claim with `/secondchance claim <id>`.
+**Owner lock:** for 5 minutes (game time, configurable) after death only the owner can open and claim the grave. Anyone else gets "This grave belongs to Steve. It unlocks in 3:12." After that anyone can claim it. Ops can always look (preview only) with `/secondchance open <player> [n]`.
 
 **Safety:** the preview grid is a copy, and its slots refuse every way of taking items (click, shift-click, number keys, drop, double-click collect). Claim works only while the player is next to the grave, the grave is unclaimed and the lock allows it. Two players with the preview open: the first Claim wins and the other's screen closes.
 
 ### 8. Commands
 
 - `/secondchance list [player]`: graves with id, owner, place, age, item count (ops; players can list their own).
-- `/secondchance claim [id]`: open the preview for a virtual grave near you, or (ops) claim any grave.
+- `/secondchance claim [n]`: with no number, open your grave that has no block, or one within 4 blocks. With a number from `/secondchance list`, open your grave with that number: from anywhere if it has no block, within 8 blocks if it has one.
 - `/secondchance restore <id>`: put a missing grave block back (ops).
 
 ### 9. Config (`config/second-chance.properties`)

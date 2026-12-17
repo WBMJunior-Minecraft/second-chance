@@ -19,6 +19,7 @@ For Minecraft 26.4, on Fabric and NeoForge.
 
 - `/secondchance list` shows your graves.
 - `/secondchance claim` takes a grave that has no block, or opens one within 4 blocks of you.
+- `/secondchance claim <number>` opens your grave with that number from the list. A grave with a block opens when you're within 8 blocks of it; otherwise you're told where it is.
 - Operators: `/secondchance list <player>`, `/secondchance open <player> [n]` to look inside a player's grave, and `/secondchance restore <player> [n]` to give a grave back to its owner.
 
 ## Settings
@@ -42,7 +43,7 @@ Needs Java 25.
 ./gradlew build
 ```
 
-Jars land in `fabric/build/libs` and `neoforge/build/libs`.
+Jars land in `fabric/build/libs` and `neoforge/build/libs`. Releasing is described in [RELEASING.md](RELEASING.md).
 
 Tests:
 

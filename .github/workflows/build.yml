@@ -63,7 +63,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: second-chance-26.4
+          name: second_chance-26.4
           path: |
             fabric/build/libs/*[0-9].jar
             neoforge/build/libs/*[0-9].jar

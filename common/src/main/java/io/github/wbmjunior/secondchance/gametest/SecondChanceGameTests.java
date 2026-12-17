@@ -30,6 +30,7 @@ public final class SecondChanceGameTests {
             new Test("full_inventory_leaves_the_rest", 40, GraveTests::fullInventoryLeavesTheRest),
             new Test("owner_lock_keeps_others_out", 40, GraveTests::ownerLockKeepsOthersOut),
             new Test("preview_opens_and_claims", 40, GraveTests::previewOpensAndClaims),
+            new Test("claim_by_number", 40, GraveTests::claimByNumber),
             new Test("cancelled_death_gives_items_back", 40, GraveTests::cancelledDeathGivesItemsBack),
             new Test("grave_avoids_blocks_and_prefers_dry_land", 40, GraveTests::graveAvoidsBlocksAndPrefersDryLand),
             new Test("void_death_lands_in_the_world", 40, GraveTests::voidDeathLandsInTheWorld),
