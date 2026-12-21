@@ -20,6 +20,7 @@ import java.util.List;
 /**
  * /secondchance list            your graves
  * /secondchance claim           open your grave within 4 blocks that has no block (or any unlocked one)
+ * /secondchance claim &lt;n&gt;       open your grave number n from /secondchance list (walk to it if it has a block)
  * /secondchance list &lt;player&gt;   (op) someone's graves
  * /secondchance open &lt;player&gt; [n]    (op) look into someone's grave from anywhere
  * /secondchance restore &lt;player&gt; [n] (op) give a grave's contents straight back
@@ -34,7 +35,10 @@ public final class SecondChanceCommand {
                         .then(Commands.argument("player", EntityArgument.player())
                                 .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                                 .executes(c -> list(c.getSource(), EntityArgument.getPlayer(c, "player")))))
-                .then(Commands.literal("claim").executes(c -> claimNear(c.getSource().getPlayerOrException())))
+                .then(Commands.literal("claim")
+                        .executes(c -> claimNear(c.getSource().getPlayerOrException()))
+                        .then(Commands.argument("n", IntegerArgument.integer(1))
+                                .executes(c -> claimNumber(c.getSource().getPlayerOrException(), IntegerArgument.getInteger(c, "n")))))
                 .then(Commands.literal("open")
                         .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.argument("player", EntityArgument.player())
@@ -85,6 +89,32 @@ public final class SecondChanceCommand {
             return 0;
         }
         GraveService.openPreview(player, best, true);
+        return 1;
+    }
+
+    /**
+     * Opens the player's own grave number n, counted as /secondchance list shows them. A grave with a block
+     * still has to be visited, so from farther than 8 blocks this only says where it is.
+     */
+    public static int claimNumber(ServerPlayer player, int n) {
+        List<GraveRecord> graves = GraveStore.of(player.level().getServer()).ofOwner(player.getUUID());
+        if (n > graves.size()) {
+            player.sendSystemMessage(Component.translatable("second_chance.cmd.no_such", player.getScoreboardName(), n).withStyle(ChatFormatting.RED));
+            return 0;
+        }
+        GraveRecord r = graves.get(n - 1);
+        if (!r.placed) {
+            GraveService.openPreview(player, r, true);
+            return 1;
+        }
+        boolean near = player.level().dimension().equals(r.dimension)
+                && player.distanceToSqr(r.pos.getX() + 0.5, r.pos.getY() + 0.5, r.pos.getZ() + 0.5) <= 64.0;
+        if (!near) {
+            player.sendSystemMessage(Component.translatable("second_chance.cmd.go_to", n, r.pos.getX(), r.pos.getY(), r.pos.getZ(),
+                    r.dimension.identifier().toString()).withStyle(ChatFormatting.YELLOW));
+            return 0;
+        }
+        GraveService.openPreview(player, r, false);
         return 1;
     }
 

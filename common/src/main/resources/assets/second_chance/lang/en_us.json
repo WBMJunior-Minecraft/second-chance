@@ -38,6 +38,7 @@
   "second_chance.cmd.noblock": ", no block (the owner can use /secondchance claim)",
   "second_chance.cmd.nothing_near": "You have no grave without a block, and there is none within 4 blocks of you that you can open.",
   "second_chance.cmd.no_such": "%s has no grave number %s.",
+  "second_chance.cmd.go_to": "Grave %s is at %s %s %s in %s. Follow the skull on your locator bar, then right-click the grave or use this command within 8 blocks of it.",
   "second_chance.cmd.restored": "Gave %s items back to %s.",
   "second_chance.dimension.minecraft.overworld": "the Overworld",
   "second_chance.dimension.minecraft.the_nether": "the Nether",

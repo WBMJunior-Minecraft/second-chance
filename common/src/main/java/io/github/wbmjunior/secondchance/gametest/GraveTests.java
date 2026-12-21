@@ -279,6 +279,36 @@ final class GraveTests {
         h.succeed();
     }
 
+    /** /secondchance claim <n> opens the player's grave number n: from anywhere without a block, within 8 blocks with one. */
+    static void claimByNumber(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        p.getInventory().setItem(0, new ItemStack(Items.BREAD, 6));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        ServerPlayer back = h.getLevel().getServer().getPlayerList().respawn(p, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        check(h, io.github.wbmjunior.secondchance.command.SecondChanceCommand.claimNumber(back, 2) == 0, "grave 2 opened, but there is only one");
+        back.snapTo(r.pos.getX() + 30.5, r.pos.getY(), r.pos.getZ() + 0.5);
+        check(h, io.github.wbmjunior.secondchance.command.SecondChanceCommand.claimNumber(back, 1) == 0
+                && !(back.containerMenu instanceof GraveMenu), "a grave with a block opened from 30 blocks away");
+        // Next to it, through the real command as a player would type it.
+        back.snapTo(r.pos.getX() + 1.5, r.pos.getY(), r.pos.getZ() + 0.5);
+        h.getLevel().getServer().getCommands().performPrefixedCommand(back.createCommandSourceStack(), "secondchance claim 1");
+        check(h, back.containerMenu instanceof GraveMenu, "/secondchance claim 1 did not open the grave next to the player");
+        back.closeContainer();
+        // A grave without a block opens from anywhere.
+        h.getLevel().removeBlock(r.pos, false);
+        r = onlyGrave(h, back);
+        r.placed = false;
+        back.snapTo(r.pos.getX() + 30.5, r.pos.getY(), r.pos.getZ() + 0.5);
+        check(h, io.github.wbmjunior.secondchance.command.SecondChanceCommand.claimNumber(back, 1) == 1
+                && back.containerMenu instanceof GraveMenu, "a grave without a block did not open from afar");
+        GraveMenu menu = (GraveMenu) back.containerMenu;
+        menu.clicked(GraveMenu.CLAIM, 0, ContainerInput.PICKUP, back);
+        check(h, back.getInventory().countItem(Items.BREAD) == 6, "claiming by number did not give the bread back");
+        cleanUp(h, List.of(back));
+        h.succeed();
+    }
+
     static void cancelledDeathGivesItemsBack(GameTestHelper h) {
         ServerPlayer p = player(h, STAND);
         p.getInventory().setItem(5, new ItemStack(Items.ARROW, 30));
