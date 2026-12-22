@@ -140,4 +140,9 @@ public class SecondChanceFabricGameTests {
     public void graveChangesAreSaved(GameTestHelper helper) {
         SecondChanceGameTests.get("grave_changes_are_saved").run(helper);
     }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void claimOpensGraveNearby(GameTestHelper helper) {
+        SecondChanceGameTests.get("claim_opens_grave_nearby").run(helper);
+    }
 }

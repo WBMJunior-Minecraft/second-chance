@@ -47,7 +47,8 @@ public final class SecondChanceGameTests {
             new Test("error_during_death_keeps_items", 40, GraveTests::errorDuringDeathKeepsItems),
             new Test("slot_error_while_taking_does_not_copy", 40, GraveTests::slotErrorWhileTakingDoesNotCopy),
             new Test("slot_error_while_claiming_does_not_copy", 40, GraveTests::slotErrorWhileClaimingDoesNotCopy),
-            new Test("grave_changes_are_saved", 40, GraveTests::graveChangesAreSaved));
+            new Test("grave_changes_are_saved", 40, GraveTests::graveChangesAreSaved),
+            new Test("claim_opens_grave_nearby", 40, GraveTests::claimOpensGraveNearby));
 
     private SecondChanceGameTests() {}
 

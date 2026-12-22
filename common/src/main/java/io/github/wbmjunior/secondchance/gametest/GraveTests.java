@@ -533,6 +533,26 @@ final class GraveTests {
         h.succeed();
     }
 
+    /** /secondchance claim with no number opens a grave with a block that is within 4 blocks of the player (as the README says). */
+    static void claimOpensGraveNearby(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        p.getInventory().setItem(0, new ItemStack(Items.BREAD, 6));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        ServerPlayer back = h.getLevel().getServer().getPlayerList().respawn(p, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        net.minecraft.commands.Commands commands = h.getLevel().getServer().getCommands();
+        back.snapTo(r.pos.getX() + 20.5, r.pos.getY(), r.pos.getZ() + 0.5);
+        commands.performPrefixedCommand(back.createCommandSourceStack(), "secondchance claim");
+        check(h, !(back.containerMenu instanceof GraveMenu), "the grave opened from 20 blocks away");
+        // Two blocks away. The command source sits somewhere else, as when the console runs it as the player:
+        // the player's own position is what counts.
+        back.snapTo(r.pos.getX() + 2.5, r.pos.getY(), r.pos.getZ() + 0.5);
+        commands.performPrefixedCommand(back.createCommandSourceStack().withPosition(new net.minecraft.world.phys.Vec3(r.pos.getX() + 50, r.pos.getY(), r.pos.getZ())), "secondchance claim");
+        check(h, back.containerMenu instanceof GraveMenu, "/secondchance claim did not open the grave 2 blocks away");
+        cleanUp(h, List.of(back));
+        h.succeed();
+    }
+
     static void voidDeathLandsInTheWorld(GameTestHelper h) {
         ServerPlayer p = player(h, STAND);
         ServerLevel level = h.getLevel();
