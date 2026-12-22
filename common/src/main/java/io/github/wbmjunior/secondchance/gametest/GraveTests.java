@@ -336,6 +336,98 @@ final class GraveTests {
         h.succeed();
     }
 
+    /** Dying in a lava pool: the grave goes on the dry spot just above, not into the lava (lava is a last resort). */
+    static void lavaDeathPutsGraveOnDryLand(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos from = h.absolutePos(new BlockPos(2, 1, 2));
+        BlockPos to = h.absolutePos(new BlockPos(6, 2, 6));
+        // A stone basin (floor and walls) full of lava, two blocks deep, with open air above.
+        // Flags 2|16: no neighbour updates, so the lava doesn't start flowing during the test.
+        BlockPos basinFrom = h.absolutePos(new BlockPos(1, 0, 1));
+        BlockPos basinTo = h.absolutePos(new BlockPos(7, 2, 7));
+        for (BlockPos at : BlockPos.betweenClosed(basinFrom, basinTo)) level.setBlock(at, Blocks.STONE.defaultBlockState(), 2 | 16);
+        for (BlockPos at : BlockPos.betweenClosed(from, to)) level.setBlock(at, Blocks.LAVA.defaultBlockState(), 2 | 16);
+        ServerPlayer p = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL);
+        p.getInventory().setItem(0, new ItemStack(Items.DIAMOND_PICKAXE));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        boolean inLava = net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(from, to).isInside(r.pos);
+        for (BlockPos at : BlockPos.betweenClosed(basinFrom, basinTo)) {
+            if (!at.equals(r.pos)) level.setBlock(at, Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
+        check(h, !inLava, "the grave went into the lava at " + h.relativePos(r.pos) + " (lava fills " + h.relativePos(from) + " to " + h.relativePos(to)
+                + ", player stood at " + STAND + ") though dry air is right above it");
+        check(h, r.placed && r.itemCount() == 1, "the grave was not placed or lost the pickaxe");
+        check(h, r.pos.getY() == to.getY() + 1, "the grave is at " + h.relativePos(r.pos) + ", not on top of the lava");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /** On the death screen a player can still type commands, and an op can restore to them: nothing may go to the dead body. */
+    static void deadPlayerGetsNothingFromTheGrave(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        p.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 3));
+        p.giveExperienceLevels(5);
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        r.placed = false;
+        check(h, p.isDeadOrDying(), "the test player is not dead");
+        int xp = r.xp;
+        io.github.wbmjunior.secondchance.command.SecondChanceCommand.claimNumber(p, 1);
+        boolean previewOpened = p.containerMenu instanceof GraveMenu;
+        GraveService.claim(p, r);
+        GraveService.restore(p, r);
+        ServerPlayer back = h.getLevel().getServer().getPlayerList().respawn(p, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        GraveRecord still = GraveStore.of(h.getLevel().getServer()).get(r.id);
+        int have = back.getInventory().countItem(Items.DIAMOND);
+        int kept = still == null ? 0 : still.itemCount();
+        check(h, have + kept == 3, "the diamonds were lost: " + have + " in the inventory after respawn, " + kept + " in the grave");
+        check(h, still != null && still.xp == xp, "the grave's experience went to the dead player");
+        check(h, !previewOpened, "the preview opened for a dead player");
+        cleanUp(h, List.of(back));
+        h.succeed();
+    }
+
+    /** Items left in the 2x2 crafting grid go into the grave too. */
+    static void craftingGridGoesToGrave(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        p.inventoryMenu.getInputGridSlots().get(0).set(new ItemStack(Items.OAK_PLANKS, 4));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.items.stream().anyMatch(s -> s.stack().is(Items.OAK_PLANKS) && s.stack().getCount() == 4), "the planks in the crafting grid were not saved: " + r.items);
+        check(h, looseItems(h).isEmpty(), "items were dropped: " + looseItems(h));
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /** Dying twice on the same block: two graves side by side, each with its own items. */
+    static void twoDeathsInOneSpotMakeTwoGraves(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL);
+        p.getInventory().setItem(0, new ItemStack(Items.BREAD, 5));
+        h.kill(p);
+        ServerPlayer back = h.getLevel().getServer().getPlayerList().respawn(p, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        BlockPos at = h.absolutePos(STAND);
+        back.snapTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+        back.getInventory().setItem(0, new ItemStack(Items.APPLE, 2));
+        // The second death runs the same steps as ServerPlayer.die (a mock player that respawned can't be hurt again).
+        DeathCapture.begin(back, h.getLevel().damageSources().genericKill());
+        DeathCapture.commit(back);
+        DeathCapture.finish(back);
+        List<GraveRecord> graves = GraveStore.of(h.getLevel().getServer()).ofOwner(back.getUUID());
+        check(h, graves.size() == 2, "expected two graves, found " + graves.size());
+        GraveRecord a = graves.get(0), b = graves.get(1);
+        check(h, !a.pos.equals(b.pos), "both graves are at " + a.pos);
+        for (GraveRecord r : graves) check(h, r.placed && h.getLevel().getBlockState(r.pos).is(SecondChance.GRAVE), "a grave block is missing at " + r.pos);
+        int bread = 0, apples = 0;
+        for (GraveRecord r : graves) for (SavedStack s : r.items) {
+            if (s.stack().is(Items.BREAD)) bread += s.stack().getCount();
+            if (s.stack().is(Items.APPLE)) apples += s.stack().getCount();
+        }
+        check(h, bread == 5 && apples == 2, "graves hold " + bread + " bread and " + apples + " apples");
+        cleanUp(h, List.of(back));
+        h.succeed();
+    }
+
     static void voidDeathLandsInTheWorld(GameTestHelper h) {
         ServerPlayer p = player(h, STAND);
         ServerLevel level = h.getLevel();

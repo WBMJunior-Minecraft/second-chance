@@ -35,7 +35,7 @@ if (project.hasProperty('slotMods')) {
     dependencies {
         runtimeOnly 'maven.modrinth:curios:kSx3HRFK'           // Curios 18.0.0-beta.2+26.4
         runtimeOnly 'maven.modrinth:trinkets-updated:vL6jFN3i' // Trinkets Updated 4.3.1+26.4
-        // Ohmega 1.5.23 for NeoForge (pycchso5) is left out: it crashes on every respawn with this NeoForge build.
+        runtimeOnly 'maven.modrinth:ohmega:SkUqg1W0'           // Ohmega 1.5.24 (1.5.23 crashed on every respawn with this NeoForge build)
     }
 }
 

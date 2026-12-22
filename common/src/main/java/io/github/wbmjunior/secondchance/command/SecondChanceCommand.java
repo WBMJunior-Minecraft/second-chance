@@ -139,6 +139,10 @@ public final class SecondChanceCommand {
         GraveRecord r = pick(c, n);
         if (r == null) return 0;
         ServerPlayer owner = EntityArgument.getPlayer(c, "player");
+        if (!owner.isAlive()) {
+            c.getSource().sendFailure(Component.translatable("second_chance.cmd.dead", owner.getScoreboardName()));
+            return 0;
+        }
         int count = GraveService.restore(owner, r);
         c.getSource().sendSuccess(() -> Component.translatable("second_chance.cmd.restored", count, owner.getScoreboardName()), true);
         return count;
