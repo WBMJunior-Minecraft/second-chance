@@ -54,12 +54,18 @@ final class TrinketsSlots implements SlotProvider {
                 for (int i = 0; i < inv.getContainerSize(); i++) {
                     ItemStack s = inv.getItem(i);
                     if (!s.isEmpty()) {
-                        out.add(new SavedStack(prefix + i, s.copy()));
-                        inv.setItem(i, ItemStack.EMPTY);
+                        ItemStack copy = s.copy();
+                        try {
+                            inv.setItem(i, ItemStack.EMPTY);
+                        } finally {
+                            // Keep it only if the slot really is empty now, even if emptying it threw.
+                            if (inv.getItem(i).isEmpty()) out.add(new SavedStack(prefix + i, copy));
+                        }
                     }
                     if (Reflect.call(getCosmetic, inv, i) instanceof ItemStack c && !c.isEmpty()) {
-                        out.add(new SavedStack(prefix + "c" + i, c.copy()));
+                        ItemStack copy = c.copy();
                         Reflect.call(setCosmetic, inv, i, ItemStack.EMPTY);
+                        if (Reflect.call(getCosmetic, inv, i) instanceof ItemStack now && now.isEmpty()) out.add(new SavedStack(prefix + "c" + i, copy));
                     }
                 }
                 inv.setChanged();
@@ -80,12 +86,15 @@ final class TrinketsSlots implements SlotProvider {
         return keys;
     }
 
-    @Override
-    public boolean putBack(ServerPlayer player, SavedStack s) {
-        String rest = s.slot().substring("trinkets:".length());
+    private record Spot(Container inv, int index, boolean cosmetic) {}
+
+    /** The trinket inventory and index a key points at, or null. */
+    private Spot locate(ServerPlayer player, String key) {
+        if (!key.startsWith("trinkets:")) return null;
+        String rest = key.substring("trinkets:".length());
         int slash = rest.indexOf('/');
         int hash = rest.lastIndexOf('#');
-        if (slash < 0 || hash < slash) return false;
+        if (slash < 0 || hash < slash) return null;
         String group = rest.substring(0, slash);
         String name = rest.substring(slash + 1, hash);
         String idx = rest.substring(hash + 1);
@@ -94,18 +103,32 @@ final class TrinketsSlots implements SlotProvider {
         try {
             i = Integer.parseInt(cosmetic ? idx.substring(1) : idx);
         } catch (NumberFormatException e) {
-            return false;
+            return null;
         }
-        if (!(groups(player).get(group) instanceof Map<?, ?> slots) || !(slots.get(name) instanceof Container inv)) return false;
-        if (i >= inv.getContainerSize()) return false;
-        if (cosmetic) {
-            if (!(Reflect.call(getCosmetic, inv, i) instanceof ItemStack c) || !c.isEmpty()) return false;
-            return Boolean.TRUE.equals(Reflect.call(setCosmetic, inv, i, s.stack()));
-        }
-        if (!inv.getItem(i).isEmpty()) return false;
-        inv.setItem(i, s.stack());
-        inv.setChanged();
+        if (!(groups(player).get(group) instanceof Map<?, ?> slots) || !(slots.get(name) instanceof Container inv)) return null;
+        if (i < 0 || i >= inv.getContainerSize()) return null;
+        return new Spot(inv, i, cosmetic);
+    }
+
+    private ItemStack get(Spot at) {
+        if (!at.cosmetic()) return at.inv().getItem(at.index());
+        return Reflect.call(getCosmetic, at.inv(), at.index()) instanceof ItemStack c ? c : ItemStack.EMPTY;
+    }
+
+    @Override
+    public boolean putBack(ServerPlayer player, SavedStack s) {
+        Spot at = locate(player, s.slot());
+        if (at == null || !get(at).isEmpty()) return false;
+        if (at.cosmetic()) return Boolean.TRUE.equals(Reflect.call(setCosmetic, at.inv(), at.index(), s.stack()));
+        at.inv().setItem(at.index(), s.stack());
+        at.inv().setChanged();
         return true;
+    }
+
+    @Override
+    public ItemStack peek(ServerPlayer player, String key) {
+        Spot at = locate(player, key);
+        return at == null ? ItemStack.EMPTY : get(at);
     }
 
     @Override

@@ -120,4 +120,24 @@ public class SecondChanceFabricGameTests {
     public void twoDeathsInOneSpotMakeTwoGraves(GameTestHelper helper) {
         SecondChanceGameTests.get("two_deaths_in_one_spot_make_two_graves").run(helper);
     }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void errorDuringDeathKeepsItems(GameTestHelper helper) {
+        SecondChanceGameTests.get("error_during_death_keeps_items").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void slotErrorWhileTakingDoesNotCopy(GameTestHelper helper) {
+        SecondChanceGameTests.get("slot_error_while_taking_does_not_copy").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void slotErrorWhileClaimingDoesNotCopy(GameTestHelper helper) {
+        SecondChanceGameTests.get("slot_error_while_claiming_does_not_copy").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void graveChangesAreSaved(GameTestHelper helper) {
+        SecondChanceGameTests.get("grave_changes_are_saved").run(helper);
+    }
 }

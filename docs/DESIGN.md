@@ -168,6 +168,8 @@ Right-clicking the grave opens a preview screen:
 | Chunk unloaded | Records live in a saved file; placement loads the chunk |
 | Inventory full when claiming | Leftovers stay in the grave |
 | Claiming or restoring while on the death screen | Refused until the player respawns, since items given to a dead player are lost |
+| Another mod throws during the death | The items taken so far still go into a grave (or back to a player who is still alive) |
+| A slot mod throws while its slot is emptied or refilled | The slot is checked afterwards, so the item is never both in the slot and in the grave or inventory |
 | Slot mod removed between death and claim | Item goes to free inventory space |
 | Another grave mod installed | We capture first; warning to ops |
 | Two players claiming at once | Server-side, first wins |
@@ -176,7 +178,7 @@ Right-clicking the grave opens a preview screen:
 
 ### 11. Testing plan
 
-- **GameTests on both loaders** (headless): capture fills a grave and empties the player; claim restores slots; full inventory leaves leftovers in the grave; owner lock blocks others and expires; explosion and piston leave the grave; void death lands in the column of the fall (on ground, or at the bottom of an empty column, including the End); keepInventory makes no grave; the grave carries the owner's name label, and it survives the trip to the client; a drop spawned by "another mod" during the drop step ends up in the grave; a cancelled death (NeoForge) restores items; a lava death puts the grave on dry land above the lava; nothing goes to a player on the death screen; items in the 2x2 crafting grid go to the grave; two deaths on one block make two graves.
+- **GameTests on both loaders** (headless): capture fills a grave and empties the player; claim restores slots; full inventory leaves leftovers in the grave; owner lock blocks others and expires; explosion and piston leave the grave; void death lands in the column of the fall (on ground, or at the bottom of an empty column, including the End); keepInventory makes no grave; the grave carries the owner's name label, and it survives the trip to the client; a drop spawned by "another mod" during the drop step ends up in the grave; a cancelled death (NeoForge) restores items; a lava death puts the grave on dry land above the lava; nothing goes to a player on the death screen; items in the 2x2 crafting grid go to the grave; two deaths on one block make two graves; another mod throwing in the middle of a death still leaves the items in a grave; a slot mod that throws while its slot is emptied or refilled can't make a copy; every change to a grave marks the saved file for saving.
 - **Client check under Xvfb:** the head renders with "Grave of <name>" above it, the preview opens, the skull shows on the locator bar (screenshots).
 - **Curios/Accessories on 26.4:** test with the real mods if their 26.4 builds exist and can be downloaded here.
 - WBMJunior tries the jars before anything goes public (it has UI).

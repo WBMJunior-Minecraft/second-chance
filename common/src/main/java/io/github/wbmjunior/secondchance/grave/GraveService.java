@@ -212,12 +212,7 @@ public final class GraveService {
         for (SavedStack s : r.items) {
             SlotProvider p = SavedStack.LOOSE.equals(s.slot()) ? null : SlotProviders.of(s);
             ItemStack copy = s.stack().copy();
-            boolean back = false;
-            try {
-                back = p != null && p.putBack(player, new SavedStack(s.slot(), copy));
-            } catch (RuntimeException | LinkageError e) {
-                SecondChance.LOG.warn("Could not put an item back into {} slots", p.id(), e);
-            }
+            boolean back = p != null && SlotProviders.putBackSafely(p, player, new SavedStack(s.slot(), copy));
             if (back) taken += copy.getCount();
             else later.add(s);
         }

@@ -51,6 +51,11 @@ final class GraveTests {
     }
 
     private static ServerPlayer player(GameTestHelper h, BlockPos rel, net.minecraft.world.level.GameType mode) {
+        return player(h, rel, mode, false);
+    }
+
+    /** With {@code failDuringDrops}, the player's drop step throws, the way another mod's bug inside the death would. */
+    private static ServerPlayer player(GameTestHelper h, BlockPos rel, net.minecraft.world.level.GameType mode, boolean failDuringDrops) {
         // Same as GameTestHelper.makeMockServerPlayerInLevel, but lets the loader set up the connection first:
         // mods like Curios send their own packets as a player joins, and NeoForge refuses them on a bare mock connection.
         net.minecraft.server.network.CommonListenerCookie cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
@@ -69,6 +74,12 @@ final class GraveTests {
             @Override
             public boolean isSpectator() {
                 return mode == net.minecraft.world.level.GameType.SPECTATOR;
+            }
+
+            @Override
+            protected void dropAllDeathLoot(ServerLevel level, net.minecraft.world.damagesource.DamageSource source) {
+                if (failDuringDrops) throw new IllegalStateException("test: another mod failed during the death");
+                super.dropAllDeathLoot(level, source);
             }
         };
         net.minecraft.network.Connection connection = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
@@ -428,6 +439,100 @@ final class GraveTests {
         h.succeed();
     }
 
+    /** Another mod throws in the middle of the death: the items must still end up in a grave (or back with the player). */
+    static void errorDuringDeathKeepsItems(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND, defaultMode(), true);
+        p.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 3));
+        p.getInventory().setItem(Inventory.INVENTORY_SIZE + 3, new ItemStack(Items.IRON_HELMET));
+        try {
+            h.kill(p);
+        } catch (RuntimeException expected) {
+            // The test player's drop step fails on purpose.
+        }
+        int diamonds = p.getInventory().countItem(Items.DIAMOND), helmets = p.getInventory().countItem(Items.IRON_HELMET);
+        for (GraveRecord r : GraveStore.of(h.getLevel().getServer()).ofOwner(p.getUUID())) {
+            for (SavedStack s : r.items) {
+                if (s.stack().is(Items.DIAMOND)) diamonds += s.stack().getCount();
+                if (s.stack().is(Items.IRON_HELMET)) helmets += s.stack().getCount();
+            }
+        }
+        check(h, diamonds == 3 && helmets == 1, "items were lost when the death failed: " + diamonds + " diamonds and " + helmets + " helmets left");
+        check(h, !DeathCapture.isDying(p), "the failed death is still pending");
+        check(h, looseItems(h).isEmpty(), "items were dropped as well");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    private static int count(GameTestHelper h, ServerPlayer p, net.minecraft.world.item.Item item) {
+        int n = p.getInventory().countItem(item);
+        ItemStack held = TestSlots.INSTANCE.held(p);
+        if (held.is(item)) n += held.getCount();
+        for (GraveRecord r : GraveStore.of(h.getLevel().getServer()).ofOwner(p.getUUID())) {
+            for (SavedStack s : r.items) if (s.stack().is(item)) n += s.stack().getCount();
+        }
+        for (ItemEntity e : looseItems(h)) if (e.getItem().is(item)) n += e.getItem().getCount();
+        return n;
+    }
+
+    /** A slot mod fails while its slot is being emptied on death: the item must not end up both in the grave and in the slot. */
+    static void slotErrorWhileTakingDoesNotCopy(GameTestHelper h) {
+        io.github.wbmjunior.secondchance.capture.SlotProviders.addForTests(TestSlots.INSTANCE);
+        ServerPlayer p = player(h, STAND);
+        TestSlots.INSTANCE.set(p, new ItemStack(Items.TOTEM_OF_UNDYING), TestSlots.Fail.TAKE);
+        h.kill(p);
+        int totems = count(h, p, Items.TOTEM_OF_UNDYING);
+        TestSlots.INSTANCE.forget(p);
+        check(h, totems == 1, "there are " + totems + " totems after the death; expected 1");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /** A slot mod fails after it took an item back on claim: the item must not also go into the inventory. */
+    static void slotErrorWhileClaimingDoesNotCopy(GameTestHelper h) {
+        io.github.wbmjunior.secondchance.capture.SlotProviders.addForTests(TestSlots.INSTANCE);
+        ServerPlayer p = player(h, STAND);
+        TestSlots.INSTANCE.set(p, new ItemStack(Items.EMERALD, 4), TestSlots.Fail.NONE);
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.items.stream().anyMatch(s -> s.slot().equals(TestSlots.KEY)), "the test slot's item is not in the grave: " + r.items);
+        ServerPlayer back = h.getLevel().getServer().getPlayerList().respawn(p, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        TestSlots.INSTANCE.fail(back, TestSlots.Fail.PUT_BACK);
+        GraveService.claim(back, r);
+        int emeralds = count(h, back, Items.EMERALD);
+        TestSlots.INSTANCE.forget(back);
+        check(h, emeralds == 4, "there are " + emeralds + " emeralds after claiming; expected 4");
+        cleanUp(h, List.of(back));
+        h.succeed();
+    }
+
+    /** Every change to a grave marks the saved file as changed, so the next save (or the save on a crash) writes it. */
+    static void graveChangesAreSaved(GameTestHelper h) {
+        GraveStore store = GraveStore.of(h.getLevel().getServer());
+        ServerPlayer p = player(h, STAND);
+        p.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 4));
+        store.setDirty(false);
+        h.kill(p);
+        check(h, store.isDirty(), "a new grave was not marked for saving");
+        GraveRecord r = onlyGrave(h, p);
+        ServerPlayer back = h.getLevel().getServer().getPlayerList().respawn(p, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        for (int i = 1; i < Inventory.INVENTORY_SIZE; i++) back.getInventory().setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+        r.items.add(new SavedStack(SavedStack.LOOSE, new ItemStack(Items.GOLD_INGOT, 2)));
+        store.setDirty(false);
+        GraveService.claim(back, r);
+        check(h, store.isDirty() && store.get(r.id) != null, "a partly claimed grave was not marked for saving");
+        RegistryOps<Tag> ops = h.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        GraveStore loaded = GraveStore.TYPE.codec().parse(ops, GraveStore.TYPE.codec().encodeStart(ops, store).getOrThrow()).getOrThrow();
+        GraveRecord after = loaded.get(r.id);
+        check(h, after != null && after.itemCount() == r.itemCount(), "the saved grave holds " + (after == null ? "nothing" : after.itemCount()) + " items, not " + r.itemCount());
+        check(h, back.getInventory().countItem(Items.DIAMOND) + r.items.stream().filter(s -> s.stack().is(Items.DIAMOND)).mapToInt(s -> s.stack().getCount()).sum() == 4,
+                "diamonds were lost or copied by the partial claim");
+        store.setDirty(false);
+        h.getLevel().removeBlock(r.pos, false);
+        check(h, store.isDirty() && !r.placed, "removing the grave block was not marked for saving");
+        cleanUp(h, List.of(back));
+        h.succeed();
+    }
+
     static void voidDeathLandsInTheWorld(GameTestHelper h) {
         ServerPlayer p = player(h, STAND);
         ServerLevel level = h.getLevel();
@@ -604,6 +709,7 @@ final class GraveTests {
             String key = provider.id().equals("ohmega") ? ohmegaTestSlot(h, item) : keys.getFirst();
             SavedStack s = new SavedStack(key, new ItemStack(item, provider.id().equals("ohmega") ? 1 : 3));
             check(h, provider.putBack(p, new SavedStack(s.slot(), s.stack().copy())), provider.id() + " would not take an item into " + s.slot());
+            check(h, provider.peek(p, s.slot()).is(item), provider.id() + " does not show the item it holds in " + s.slot());
             placed.put(provider, s);
         }
         SecondChance.LOG.info("Mod slot round trip covers: {}", placed.keySet().stream().map(io.github.wbmjunior.secondchance.capture.SlotProvider::id).toList());

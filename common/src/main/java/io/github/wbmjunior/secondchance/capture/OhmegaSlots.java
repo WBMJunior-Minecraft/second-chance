@@ -49,9 +49,9 @@ final class OhmegaSlots implements SlotProvider {
         for (int i = 0; i < n; i++) {
             if (Reflect.call(getStack, c, i) instanceof ItemStack s && !s.isEmpty()) {
                 ItemStack copy = s.copy();
-                if (Boolean.TRUE.equals(Reflect.call(setStack, c, player, i, ItemStack.EMPTY, generic))) {
-                    out.add(new SavedStack("ohmega#" + i, copy));
-                }
+                Reflect.call(setStack, c, player, i, ItemStack.EMPTY, generic);
+                // Keep it only if the slot really is empty now (Ohmega can refuse, or fail part way).
+                if (Reflect.call(getStack, c, i) instanceof ItemStack now && now.isEmpty()) out.add(new SavedStack("ohmega#" + i, copy));
             }
         }
     }
@@ -72,6 +72,14 @@ final class OhmegaSlots implements SlotProvider {
         if (i < 0 || c == null || !(Reflect.call(getSlots, c) instanceof Integer n) || i >= n) return false;
         if (!(Reflect.call(getStack, c, i) instanceof ItemStack cur) || !cur.isEmpty()) return false;
         return Boolean.TRUE.equals(Reflect.call(setStack, c, player, i, s.stack(), generic));
+    }
+
+    @Override
+    public ItemStack peek(ServerPlayer player, String key) {
+        int i = VanillaSlots.index(key);
+        Object c = Reflect.call(getContainer, null, player);
+        if (i < 0 || c == null || !(Reflect.call(getSlots, c) instanceof Integer n) || i >= n) return ItemStack.EMPTY;
+        return Reflect.call(getStack, c, i) instanceof ItemStack cur ? cur : ItemStack.EMPTY;
     }
 
     @Override
