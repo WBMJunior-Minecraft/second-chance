@@ -2,6 +2,8 @@
 
 By WBMJunior and Claude. Status: design for the first test build (0.1.0), Minecraft 26.4, Fabric and NeoForge. (Release 1.0.0 builds for every 26.x, 26.1.2 to 26.4; see the README.)
 
+This is the 1.21.1 branch. The design is the same, with these changes: there is no locator bar, so `client/MarkerBar` draws the skull on the experience bar from our own packet and `locatorSkull` is its only switch; Trinkets replaces Trinkets Updated on Fabric and Accessories is supported; the graves file uses 1.21.1's saved-data format (`data/second_chance_graves.dat`), which the 26.x version doesn't read.
+
 ## What it does, in one paragraph
 
 When you die, everything you carried goes into a grave instead of onto the ground: your inventory, armor, offhand, every modded slot (Curios, Trinkets Updated, Ohmega, Accessories) and anything another mod would have dropped. The grave is your own head, placed where you died. A skull on the locator bar points to your newest unclaimed grave. Right-click the grave to see exactly what you'll get back and where it goes, then press **Claim**. For the first 5 minutes only you can claim it.

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "second_chance_clienttest",
+  "version": "1",
+  "name": "Second Chance client test",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["io.github.wbmjunior.secondchance.clienttest.FabricClientTest"]
+  },
+  "depends": { "second_chance": "*" }
+}

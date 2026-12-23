@@ -12,8 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # One jar per loader for each 26.x minor version. Versions and slot mod builds are in versions/<mc>.properties.
-        mc: ['26.1.2', '26.2', '26.3', '26.4']
+        # This branch builds 1.21.1; main builds 26.x. Versions and slot mod builds are in versions/1.21.1.properties.
+        mc: ['1.21.1']
     env:
       MC: ${{ matrix.mc }}
     steps:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 25
+          java-version: 21
       - uses: gradle/actions/setup-gradle@v4
 
       # Builds both jars for this Minecraft version and runs the Fabric game tests.
@@ -49,7 +49,7 @@ jobs:
           ./gradlew :neoforge:runGameTestServer -Pmc=$MC --console=plain | tee neoforge-tests.log
           grep -q "required tests passed" neoforge-tests.log
 
-      # The same tests with the slot mods Second Chance supports: Curios (NeoForge), Trinkets Updated and Ohmega (both loaders).
+      # The same tests with the slot mods Second Chance supports: Curios (NeoForge), Trinkets (Fabric), Accessories and Ohmega (both loaders).
       - name: Game tests with slot mods
         run: |
           set -o pipefail
@@ -58,28 +58,40 @@ jobs:
           ./gradlew :neoforge:runGameTestServer -PslotMods -Pmc=$MC --console=plain | tee neoforge-slot-tests.log
           grep -q "required tests passed" neoforge-slot-tests.log
 
-      # Creative Discovery only acts on creative players. With it loaded the tests play in survival,
-      # which checks that the two mods get along there.
-      - name: Build Creative Discovery
-        run: |
-          git clone --depth 1 https://github.com/WBMJunior-Minecraft/creative-discovery.git "$RUNNER_TEMP/creative-discovery"
-          cd "$RUNNER_TEMP/creative-discovery"
-          ./gradlew assemble -Pmc=$MC --console=plain
-      - name: Game tests with Creative Discovery
-        run: |
-          set -eu
-          cd_libs="$RUNNER_TEMP/creative-discovery"
-          fabric_jar=$(ls "$cd_libs"/fabric/build/libs/creativediscovery-fabric-$MC-*[0-9].jar)
-          neoforge_jar=$(ls "$cd_libs"/neoforge/build/libs/creativediscovery-neoforge-$MC-*[0-9].jar)
-          set -o pipefail
-          ./gradlew :fabric:runGameTest -Pmc=$MC -PcreativeDiscovery="$fabric_jar" --console=plain | tee fabric-cd-tests.log
-          grep -q "required tests passed" fabric-cd-tests.log
-          ./gradlew :neoforge:runGameTestServer -Pmc=$MC -PcreativeDiscovery="$neoforge_jar" --console=plain | tee neoforge-cd-tests.log
-          grep -q "required tests passed" neoforge-cd-tests.log
-
       - uses: actions/upload-artifact@v4
         with:
           name: second_chance-${{ matrix.mc }}
           path: |
             fabric/build/libs/*[0-9].jar
             neoforge/build/libs/*[0-9].jar
+
+  client-test:
+    # Starts a real client under a virtual display: dies, sees the grave, its name and the skull above the hotbar,
+    # reopens the world and takes everything back. The game tests above never load the client half of the mod.
+    name: Client test (${{ matrix.loader }} 1.21.1)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        loader: [fabric, neoforge]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install a virtual display
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri
+      - name: Run the client test
+        run: |
+          timeout 900 scripts/run-client-xvfb.sh ${{ matrix.loader }} > client-test.log 2>&1 || true
+          grep "SC CLIENTTEST" client-test.log || tail -n 200 client-test.log
+          grep -q "SC CLIENTTEST PASSED" client-test.log || { echo "::error::The ${{ matrix.loader }} client test didn't pass"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: client-test-${{ matrix.loader }}
+          path: |
+            client-test.log
+            ${{ matrix.loader }}/build/run/clientTest/screenshots/*.png
