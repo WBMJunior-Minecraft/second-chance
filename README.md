@@ -1,8 +1,13 @@
 # Second Chance
 
-When you die, your things go into a grave instead of onto the ground. The grave is your own player head, placed where you died, and a skull above your hotbar points you back to it.
+When you die, your things go into a grave instead of onto the ground. The grave is your own player head, placed where you died, with "Grave of" and your name floating above it. A skull above your hotbar points you back to it.
 
-This is the Minecraft 1.21.1 branch, for Fabric (with Fabric API) and NeoForge 21.1.60 or newer. The [main branch](https://github.com/WBMJunior-Minecraft/second-chance-graves) is for Minecraft 26.x. Both have the same features, commands and settings; the few differences are listed [below](#differences-from-the-26x-version).
+## At a glance
+
+- **Minecraft:** 1.21.1. This is the `1.21.1` branch, and the [`main` branch](https://github.com/WBMJunior-Minecraft/second-chance-graves) is for 26.1 to 26.4.1
+- **Loaders:** Fabric (with Fabric API) and NeoForge 21.1.60 or newer
+- **Install on:** the server and every player's game
+- **Optional:** Curios, Trinkets, Accessories and Ohmega
 
 ## What it does
 
@@ -13,14 +18,19 @@ This is the Minecraft 1.21.1 branch, for Fabric (with Fabric API) and NeoForge 2
 - **Mod slots stay put.** Items in Curios, Trinkets, Accessories and Ohmega slots go into the grave and back into the same slots, instead of dropping on the ground.
 - **One grave, no duplicates.** Second Chance takes the items before other death-saving mods see them, so nothing is saved twice.
 - **Safe in odd places.** Graves avoid lava and water, stay right under you after a fall into the void (at the lowest block if there is nothing below), ignore explosions and survive restarts. If there is truly no room for a block, your items are still kept, and `/secondchance claim` gets them back.
-- **keepInventory** is respected: with it on, no grave is made.
 
-## Commands
+## How to use it
 
-- `/secondchance list` shows your graves.
-- `/secondchance claim` takes a grave that has no block, or opens one within 4 blocks of you.
-- `/secondchance claim <number>` opens your grave with that number from the list. A grave with a block opens when you're within 8 blocks of it; otherwise you're told where it is.
-- Operators: `/secondchance list <player>`, `/secondchance open <player> [n]` to look inside a player's grave, and `/secondchance restore <player> [n]` to give a grave back to its owner.
+Go back to your grave and right-click it. You'll see what's inside and where each item will go, and **Take everything** gives it all back.
+
+| Command | Who | What it does |
+| --- | --- | --- |
+| `/secondchance list` | Everyone | Shows your graves, numbered |
+| `/secondchance claim` | Everyone | Opens your grave that has no block, or one within 4 blocks of you |
+| `/secondchance claim <number>` | Everyone | Opens the grave with that number if you're within 8 blocks of it, or tells you where it is |
+| `/secondchance list <player>` | Operators | Shows a player's graves |
+| `/secondchance open <player> [number]` | Operators | Looks inside a player's grave |
+| `/secondchance restore <player> [number]` | Operators | Gives a grave back to its owner |
 
 ## Settings
 
@@ -35,7 +45,12 @@ This is the Minecraft 1.21.1 branch, for Fabric (with Fabric API) and NeoForge 2
 | `searchRadius` | 32 | How far to look for room for the grave block. |
 | `locatorSkull` | true | Show the skull above the hotbar. |
 
-## Differences from the 26.x version
+## Good to know
+
+- With the `keepInventory` game rule on, you keep your things as usual and no grave is made.
+- Please use Second Chance as your only grave or corpse mod. It takes the items first, so another one would find nothing to save.
+
+### Differences from the 26.x version
 
 - Minecraft 1.21.1 has no locator bar, so the mod draws its own on the experience bar. It has no game rule: turn it off with `locatorSkull`.
 - On Fabric, slots come from Trinkets and Accessories instead of Trinkets Updated.
@@ -49,7 +64,7 @@ Needs Java 21.
 ./gradlew build --configure-on-demand
 ```
 
-Jars land in `fabric/build/libs` and `neoforge/build/libs`. The game, loader and test-mod versions are in `versions/1.21.1.properties`, and the code that differs most from 26.x is in `common/src/compat/mc1_21_1`. Releasing is described in [RELEASING.md](RELEASING.md).
+Jars land in `fabric/build/libs` and `neoforge/build/libs`. The game, loader and test-mod versions are in `versions/1.21.1.properties`, and the code that differs most from 26.x is in `common/src/compat/mc1_21_1`.
 
 Tests:
 
@@ -60,13 +75,17 @@ Tests:
 scripts/run-client-xvfb.sh fabric                 # real client test with screenshots (Linux); or neoforge
 ```
 
-## Authors
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md), and releasing is described in [RELEASING.md](RELEASING.md). The design notes are in [docs/DESIGN.md](docs/DESIGN.md).
 
-WBMJunior and Claude.
+## Credits
+
+Made by WBMJunior, with Claude as co-author.
 
 ## License
 
-LGPL-3.0-only. See [LICENSE.md](LICENSE.md) for the LGPL-3.0 terms and [COPYING](COPYING) for the GPL-3.0 text they build on. You can use the mod in any modpack or server, and if you change its code and share the result, those changes stay under the same license.
+Copyright (C) 2026 Wesley Myers
+
+Second Chance is licensed under the GNU Lesser General Public License, version 3 only (LGPL-3.0-only). You're welcome to use it in any modpack or server, and to fork it, as long as changes to the mod itself stay open source under the same license. The terms are in [LICENSE.md](LICENSE.md), and the GPL-3.0 text they build on is in [COPYING](COPYING).
 
 ---
 
