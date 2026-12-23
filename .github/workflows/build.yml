@@ -7,8 +7,15 @@ on:
 
 jobs:
   build:
-    name: Minecraft 26.4
+    name: Minecraft ${{ matrix.mc }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # One jar per loader for each 26.x minor version. Versions and slot mod builds are in versions/<mc>.properties.
+        mc: ['26.1.2', '26.2', '26.3', '26.4']
+    env:
+      MC: ${{ matrix.mc }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -17,9 +24,9 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@v4
 
-      # Builds both jars and runs the Fabric game tests.
+      # Builds both jars for this Minecraft version and runs the Fabric game tests.
       - name: Build
-        run: ./gradlew build --stacktrace
+        run: ./gradlew build -Pmc=$MC --stacktrace
 
       - name: Check jars
         run: |
@@ -33,14 +40,23 @@ jobs:
               echo "Unfilled placeholder in $meta"; exit 1
             fi
           }
-          check fabric/build/libs/second_chance-fabric-*[0-9].jar fabric.mod.json
-          check neoforge/build/libs/second_chance-neoforge-*[0-9].jar META-INF/neoforge.mods.toml
+          check fabric/build/libs/second_chance-fabric-$MC-*[0-9].jar fabric.mod.json
+          check neoforge/build/libs/second_chance-neoforge-$MC-*[0-9].jar META-INF/neoforge.mods.toml
 
       - name: NeoForge game tests
         run: |
           set -o pipefail
-          ./gradlew :neoforge:runGameTestServer --console=plain | tee neoforge-tests.log
+          ./gradlew :neoforge:runGameTestServer -Pmc=$MC --console=plain | tee neoforge-tests.log
           grep -q "required tests passed" neoforge-tests.log
+
+      # The same tests with the slot mods Second Chance supports: Curios (NeoForge), Trinkets Updated and Ohmega (both loaders).
+      - name: Game tests with slot mods
+        run: |
+          set -o pipefail
+          ./gradlew :fabric:runGameTest -PslotMods -Pmc=$MC --console=plain | tee fabric-slot-tests.log
+          grep -q "required tests passed" fabric-slot-tests.log
+          ./gradlew :neoforge:runGameTestServer -PslotMods -Pmc=$MC --console=plain | tee neoforge-slot-tests.log
+          grep -q "required tests passed" neoforge-slot-tests.log
 
       # Creative Discovery only acts on creative players. With it loaded the tests play in survival,
       # which checks that the two mods get along there.
@@ -48,22 +64,22 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/WBMJunior-Minecraft/creative-discovery.git "$RUNNER_TEMP/creative-discovery"
           cd "$RUNNER_TEMP/creative-discovery"
-          ./gradlew assemble -Pmc=26.4 --console=plain
+          ./gradlew assemble -Pmc=$MC --console=plain
       - name: Game tests with Creative Discovery
         run: |
           set -eu
           cd_libs="$RUNNER_TEMP/creative-discovery"
-          fabric_jar=$(ls "$cd_libs"/fabric/build/libs/creativediscovery-fabric-26.4-*[0-9].jar)
-          neoforge_jar=$(ls "$cd_libs"/neoforge/build/libs/creativediscovery-neoforge-26.4-*[0-9].jar)
+          fabric_jar=$(ls "$cd_libs"/fabric/build/libs/creativediscovery-fabric-$MC-*[0-9].jar)
+          neoforge_jar=$(ls "$cd_libs"/neoforge/build/libs/creativediscovery-neoforge-$MC-*[0-9].jar)
           set -o pipefail
-          ./gradlew :fabric:runGameTest -PcreativeDiscovery="$fabric_jar" --console=plain | tee fabric-cd-tests.log
+          ./gradlew :fabric:runGameTest -Pmc=$MC -PcreativeDiscovery="$fabric_jar" --console=plain | tee fabric-cd-tests.log
           grep -q "required tests passed" fabric-cd-tests.log
-          ./gradlew :neoforge:runGameTestServer -PcreativeDiscovery="$neoforge_jar" --console=plain | tee neoforge-cd-tests.log
+          ./gradlew :neoforge:runGameTestServer -Pmc=$MC -PcreativeDiscovery="$neoforge_jar" --console=plain | tee neoforge-cd-tests.log
           grep -q "required tests passed" neoforge-cd-tests.log
 
       - uses: actions/upload-artifact@v4
         with:
-          name: second_chance-26.4
+          name: second_chance-${{ matrix.mc }}
           path: |
             fabric/build/libs/*[0-9].jar
             neoforge/build/libs/*[0-9].jar

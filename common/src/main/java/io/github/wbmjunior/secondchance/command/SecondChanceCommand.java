@@ -1,7 +1,6 @@
 package io.github.wbmjunior.secondchance.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.wbmjunior.secondchance.grave.GraveRecord;
@@ -13,7 +12,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.commands.CommandPermissionLevels;
+import io.github.wbmjunior.secondchance.compat.Mc;
 
 import java.util.List;
 
@@ -33,24 +32,24 @@ public final class SecondChanceCommand {
                 .then(Commands.literal("list")
                         .executes(c -> list(c.getSource(), c.getSource().getPlayerOrException()))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                                .requires(Commands.hasPermission(Mc.GAMEMASTERS))
                                 .executes(c -> list(c.getSource(), EntityArgument.getPlayer(c, "player")))))
                 .then(Commands.literal("claim")
                         .executes(c -> claimNear(c.getSource().getPlayerOrException()))
-                        .then(Commands.argument("n", IntegerArgument.integer(1))
-                                .executes(c -> claimNumber(c.getSource().getPlayerOrException(), IntegerArgument.getInteger(c, "n")))))
+                        .then(Commands.argument("n", Mc.atLeast(1))
+                                .executes(c -> claimNumber(c.getSource().getPlayerOrException(), Mc.getInt(c, "n")))))
                 .then(Commands.literal("open")
-                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(Mc.GAMEMASTERS))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(c -> open(c, 1))
-                                .then(Commands.argument("n", IntegerArgument.integer(1))
-                                        .executes(c -> open(c, IntegerArgument.getInteger(c, "n"))))))
+                                .then(Commands.argument("n", Mc.atLeast(1))
+                                        .executes(c -> open(c, Mc.getInt(c, "n"))))))
                 .then(Commands.literal("restore")
-                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(Mc.GAMEMASTERS))
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(c -> restore(c, 1))
-                                .then(Commands.argument("n", IntegerArgument.integer(1))
-                                        .executes(c -> restore(c, IntegerArgument.getInteger(c, "n")))))));
+                                .then(Commands.argument("n", Mc.atLeast(1))
+                                        .executes(c -> restore(c, Mc.getInt(c, "n")))))));
     }
 
     private static int list(CommandSourceStack source, ServerPlayer owner) {

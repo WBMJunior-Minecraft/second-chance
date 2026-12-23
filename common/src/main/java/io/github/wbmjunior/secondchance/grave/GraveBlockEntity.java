@@ -2,14 +2,12 @@ package io.github.wbmjunior.secondchance.grave;
 
 import io.github.wbmjunior.secondchance.SecondChance;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderGetter;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.component.ResolvableProfile;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import io.github.wbmjunior.secondchance.compat.GraveBlockEntityBase;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -18,7 +16,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.UUID;
 
 /** Remembers which grave record this block belongs to, and whose head and name to draw. */
-public class GraveBlockEntity extends BlockEntity {
+public class GraveBlockEntity extends GraveBlockEntityBase {
     private @Nullable UUID graveId;
     private @Nullable ResolvableProfile owner;
 
@@ -63,11 +61,6 @@ public class GraveBlockEntity extends BlockEntity {
     @Override
     public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
-    }
-
-    @Override
-    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
-        return saveCustomOnly(registries);
     }
 
     @Override

@@ -722,7 +722,8 @@ final class GraveTests {
         List<net.minecraft.world.item.Item> items = List.of(Items.GOLD_INGOT, Items.EMERALD, Items.AMETHYST_SHARD, Items.LAPIS_LAZULI);
         java.util.Map<io.github.wbmjunior.secondchance.capture.SlotProvider, SavedStack> placed = new java.util.LinkedHashMap<>();
         for (io.github.wbmjunior.secondchance.capture.SlotProvider provider : io.github.wbmjunior.secondchance.capture.SlotProviders.all()) {
-            if (provider.id().equals("inv")) continue;
+            // The test-only provider is no real mod: other tests add it, and it holds nothing for this player.
+            if (provider.id().equals("inv") || provider == TestSlots.INSTANCE) continue;
             List<String> keys = provider.slotKeys(p);
             check(h, !keys.isEmpty(), provider.id() + " is loaded but the player has no slots from it");
             net.minecraft.world.item.Item item = items.get(placed.size() % items.size());

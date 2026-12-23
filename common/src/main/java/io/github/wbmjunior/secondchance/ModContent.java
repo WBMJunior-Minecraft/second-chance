@@ -5,13 +5,10 @@ import io.github.wbmjunior.secondchance.grave.GraveBlockEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.block.sounds.BlockSoundSets;
+import io.github.wbmjunior.secondchance.compat.Mc;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
-import net.minecraft.world.level.material.PushReaction;
-
-import java.util.Set;
 
 /** Builds the mod's block and block entity type. Loaders register them under {@link #GRAVE_ID}. */
 public final class ModContent {
@@ -20,20 +17,19 @@ public final class ModContent {
     private ModContent() {}
 
     public static GraveBlock makeGrave() {
-        GraveBlock block = new GraveBlock(BlockBehaviour.Properties.of()
+        GraveBlock block = new GraveBlock(Mc.stoneSound(BlockBehaviour.Properties.of()
                 .setId(ResourceKey.create(Registries.BLOCK, GRAVE_ID))
                 .instrument(NoteBlockInstrument.CUSTOM_HEAD)
                 .strength(-1.0F, 3600000.0F)
                 .noLootTable()
-                .pushReaction(PushReaction.IMMOVEABLE)
-                .sound(BlockSoundSets.STONE)
-                .noOcclusion());
+                .pushReaction(Mc.IMMOVABLE)
+                .noOcclusion()));
         SecondChance.GRAVE = block;
         return block;
     }
 
     public static BlockEntityType<GraveBlockEntity> makeGraveEntity() {
-        BlockEntityType<GraveBlockEntity> type = new BlockEntityType<>(GraveBlockEntity::new, Set.of(SecondChance.GRAVE));
+        BlockEntityType<GraveBlockEntity> type = Mc.blockEntityType(GraveBlockEntity::new, SecondChance.GRAVE);
         SecondChance.GRAVE_ENTITY = type;
         return type;
     }
