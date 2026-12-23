@@ -3,6 +3,9 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
+// Code that differs between 26.x versions lives in src/compat, once per side of the change.
+sourceSets.main.java.srcDir("src/compat/${(minecraft_version ==~ /26\.[0-3](\..*)?/) ? 'pre26_4' : 'mc26_4'}/java")
+
 neoForge {
     version = project.property('neoforge_version')
 

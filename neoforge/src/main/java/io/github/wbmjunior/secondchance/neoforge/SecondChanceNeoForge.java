@@ -33,10 +33,10 @@ public final class SecondChanceNeoForge {
 
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> SecondChanceCommand.register(e.getDispatcher()));
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> SecondChanceEvents.serverStarted(e.getServer()));
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> SecondChanceEvents.playerJoined(e.getEntity()));
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> SecondChanceEvents.playerLeft(e.getEntity()));
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent e) -> SecondChanceEvents.playerRespawned(e.getEntity()));
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> SecondChanceEvents.playerChangedDimension(e.getEntity()));
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> SecondChanceEvents.playerJoined((ServerPlayer) e.getEntity()));
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> SecondChanceEvents.playerLeft((ServerPlayer) e.getEntity()));
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerRespawnEvent e) -> SecondChanceEvents.playerRespawned((ServerPlayer) e.getEntity()));
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> SecondChanceEvents.playerChangedDimension((ServerPlayer) e.getEntity()));
         // Drops that other mods add through this event come to the grave too, before anyone else sees them.
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (LivingDropsEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer player) DeathCapture.catchDrops(player, e.getDrops());
