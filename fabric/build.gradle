@@ -68,6 +68,7 @@ if (project.hasProperty('slotMods')) {
     dependencies {
         // Versions for each Minecraft version are in versions/<mc>.properties.
         modRuntimeOnly "maven.modrinth:trinkets:${slotmod_trinkets}"
+        modRuntimeOnly "maven.modrinth:cardinal-components-api:${slotmod_cardinal_components}" // Trinkets needs it
         modRuntimeOnly "maven.modrinth:accessories:${slotmod_accessories_fabric}"
         modRuntimeOnly "maven.modrinth:owo-lib:${slotmod_owo_fabric}" // Accessories needs it
         modRuntimeOnly "maven.modrinth:ohmega:${slotmod_ohmega_fabric}"

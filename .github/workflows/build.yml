@@ -50,11 +50,16 @@ jobs:
           grep -q "required tests passed" neoforge-tests.log
 
       # The same tests with the slot mods Second Chance supports: Curios (NeoForge), Trinkets (Fabric), Accessories and Ohmega (both loaders).
-      - name: Game tests with slot mods
+      - name: Fabric game tests with slot mods
         run: |
           set -o pipefail
           ./gradlew :fabric:runGameTest -PslotMods -Pmc=$MC --console=plain | tee fabric-slot-tests.log
           grep -q "required tests passed" fabric-slot-tests.log
+
+      - name: NeoForge game tests with slot mods
+        if: always()
+        run: |
+          set -o pipefail
           ./gradlew :neoforge:runGameTestServer -PslotMods -Pmc=$MC --console=plain | tee neoforge-slot-tests.log
           grep -q "required tests passed" neoforge-slot-tests.log
 
