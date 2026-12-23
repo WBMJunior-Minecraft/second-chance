@@ -789,7 +789,12 @@ final class GraveTests {
             check(h, !keys.isEmpty(), provider.id() + " is loaded but the player has no slots from it");
             net.minecraft.world.item.Item item = items.get(placed.size() % items.size());
             String key = provider.id().equals("ohmega") ? ohmegaTestSlot(h, item) : keys.getFirst();
-            SavedStack s = new SavedStack(key, new ItemStack(item, provider.id().equals("ohmega") ? 1 : 3));
+            boolean single = provider.id().equals("ohmega") || provider.id().equals("accessories");
+            SavedStack s = new SavedStack(key, new ItemStack(item, single ? 1 : 3));
+            if (provider.id().equals("accessories")) {
+                SavedStack big = new SavedStack(key, new ItemStack(item, 3));
+                check(h, !provider.putBack(p, big) && big.stack().getCount() == 3 && provider.peek(p, key).isEmpty(), "accessories took part of a stack that is too big for its slot");
+            }
             check(h, provider.putBack(p, new SavedStack(s.slot(), s.stack().copy())), provider.id() + " would not take an item into " + s.slot());
             check(h, provider.peek(p, s.slot()).is(item), provider.id() + " does not show the item it holds in " + s.slot());
             placed.put(provider, s);

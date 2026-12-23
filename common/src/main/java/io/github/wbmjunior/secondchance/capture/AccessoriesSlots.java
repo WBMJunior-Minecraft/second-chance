@@ -104,6 +104,8 @@ final class AccessoriesSlots implements SlotProvider {
     public boolean putBack(ServerPlayer player, SavedStack s) {
         Spot at = locate(player, s.slot());
         if (at == null || !at.inv().getItem(at.index()).isEmpty()) return false;
+        // Accessories cuts a stack down to what the slot allows, usually 1; a bigger one goes to the inventory whole.
+        if (s.stack().getCount() > at.inv().getMaxStackSize(s.stack())) return false;
         at.inv().setItem(at.index(), s.stack());
         // Accessories quietly ignores a slot it thinks is out of range; then the item goes to the inventory instead.
         return !at.inv().getItem(at.index()).isEmpty();

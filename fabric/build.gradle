@@ -68,12 +68,23 @@ if (project.hasProperty('slotMods')) {
     dependencies {
         // Versions for each Minecraft version are in versions/<mc>.properties.
         modRuntimeOnly "maven.modrinth:trinkets:${slotmod_trinkets}"
-        modRuntimeOnly "maven.modrinth:cardinal-components-api:${slotmod_cardinal_components}" // Trinkets needs it
         modRuntimeOnly "maven.modrinth:accessories:${slotmod_accessories_fabric}"
         modRuntimeOnly "maven.modrinth:owo-lib:${slotmod_owo_fabric}" // Accessories needs it
         modRuntimeOnly "maven.modrinth:ohmega:${slotmod_ohmega_fabric}"
         modRuntimeOnly "maven.modrinth:forge-config-api-port:${slotmod_forge_config_api_port}" // Ohmega needs it on Fabric
     }
+    // Loom leaves out the libraries a mod carries inside its jar (like the two of Trinkets), so take them out and add them.
+    def carriers = configurations.detachedConfiguration(
+            dependencies.create("maven.modrinth:trinkets:${slotmod_trinkets}"), dependencies.create("maven.modrinth:owo-lib:${slotmod_owo_fabric}"),
+            dependencies.create("maven.modrinth:ohmega:${slotmod_ohmega_fabric}"), dependencies.create("maven.modrinth:forge-config-api-port:${slotmod_forge_config_api_port}"))
+    carriers.transitive = false
+    def bundled = layout.buildDirectory.dir('slotModLibraries').get().asFile
+    copy {
+        carriers.files.each { jar -> from(zipTree(jar).matching { include 'META-INF/jars/*.jar' }) { eachFile { it.path = it.name } } }
+        into bundled
+        includeEmptyDirs = false
+    }
+    bundled.listFiles().findAll { it.name.endsWith('.jar') }.each { lib -> dependencies { modRuntimeOnly files(lib) } }
 }
 
 // Optional: run the game tests next to a Creative Discovery jar, for example
