@@ -13,7 +13,7 @@
 
 When you die, your things go into a grave instead of onto the ground. The grave is your own player head, placed where you died, with "Grave of" and your name floating above it. A skull on your locator bar points you back to it.
 
-Minecraft 26.4, on Fabric (needs Fabric API) and NeoForge.
+Every Minecraft 26.x release (26.1 to 26.4.1), on Fabric (needs Fabric API) and NeoForge.
 
 ## What it does
 

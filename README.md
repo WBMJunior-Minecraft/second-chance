@@ -2,7 +2,7 @@
 
 When you die, your things go into a grave instead of onto the ground. The grave is your own player head, placed where you died, and a skull on your locator bar points you back to it.
 
-For Minecraft 26.4, on Fabric and NeoForge.
+For every Minecraft 26.x release (26.1 to 26.4.1), on Fabric and NeoForge. There is one jar per loader for each 26.x minor version: pick the one whose name matches your game, for example `second_chance-fabric-26.2-1.0.0.jar` for 26.2.
 
 ## What it does
 
@@ -40,10 +40,11 @@ For Minecraft 26.4, on Fabric and NeoForge.
 Needs Java 25.
 
 ```
-./gradlew build
+./gradlew build              # Minecraft 26.4
+./gradlew build -Pmc=26.2    # any of 26.1.2, 26.2, 26.3, 26.4
 ```
 
-Jars land in `fabric/build/libs` and `neoforge/build/libs`. Releasing is described in [RELEASING.md](RELEASING.md).
+Jars land in `fabric/build/libs` and `neoforge/build/libs`, named for their Minecraft version. Each version's game, loader and test-mod versions are in `versions/<mc>.properties`, and the few lines of code that differ between versions are in `src/compat` (`common/src/compat/mc26_<minor>`, and `pre26_4`/`mc26_4` in each loader). Releasing is described in [RELEASING.md](RELEASING.md).
 
 Tests:
 
@@ -53,6 +54,8 @@ Tests:
 ./gradlew :neoforge:runGameTestServer -PslotMods  # with Curios, Trinkets Updated and Ohmega
 scripts/run-client-xvfb.sh                        # real client test with screenshots (Linux)
 ```
+
+Add `-Pmc=<version>` to any of these to test another Minecraft version.
 
 ## Authors
 

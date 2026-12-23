@@ -1,6 +1,6 @@
 # Second Chance: design
 
-By WBMJunior and Claude. Status: design for the first test build (0.1.0), Minecraft 26.4, Fabric and NeoForge.
+By WBMJunior and Claude. Status: design for the first test build (0.1.0), Minecraft 26.4, Fabric and NeoForge. (Release 1.0.0 builds for every 26.x, 26.1.2 to 26.4; see the README.)
 
 ## What it does, in one paragraph
 
