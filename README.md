@@ -2,7 +2,7 @@
 
 When you die, your things go into a grave instead of onto the ground. The grave is your own player head, placed where you died, and a skull on your locator bar points you back to it.
 
-For every Minecraft 26.x release (26.1 to 26.4.1), on Fabric and NeoForge. There is one jar per loader for each 26.x minor version: pick the one whose name matches your game, for example `second_chance-fabric-26.2-1.0.0.jar` for 26.2.
+For every Minecraft 26.x release (26.1 to 26.4.1), on Fabric and NeoForge. There is one jar per loader for each 26.x minor version: pick the one whose name matches your game, for example `second_chance-fabric-26.2-1.0.0.jar` for 26.2. On NeoForge, the 26.1 jar needs Minecraft 26.1.2, and each jar needs at least the NeoForge build it was made with (26.1.2.130, 26.2.0.95, 26.3.0.119 or 26.4.0.25-beta).
 
 ## What it does
 
