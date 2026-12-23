@@ -7,7 +7,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
-/** One kind of slot a player can carry items in (vanilla inventory, Curios, Trinkets Updated, Ohmega). */
+/** One kind of slot a player can carry items in (vanilla inventory, Curios, Trinkets, Accessories, Ohmega). */
 public interface SlotProvider {
     /** Prefix of this provider's slot keys, e.g. "curios". */
     String id();

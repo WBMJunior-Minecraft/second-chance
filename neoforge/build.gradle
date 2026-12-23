@@ -3,9 +3,6 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
-// Code that differs between 26.x versions lives in src/compat, once per side of the change.
-sourceSets.main.java.srcDir("src/compat/${(minecraft_version ==~ /26\.[0-3](\..*)?/) ? 'pre26_4' : 'mc26_4'}/java")
-
 neoForge {
     version = project.property('neoforge_version')
 
@@ -33,19 +30,19 @@ if (project.hasProperty('slotMods')) {
             filter { includeGroup 'maven.modrinth' }
         }
     }
-    // Curios gives players no slots by itself; this test-only data gives them Curios ring and necklace slots and Trinkets necklace and glove slots.
+    // Curios gives players no slots by itself; this test-only data gives them ring and necklace slots, and tags the test items as Ohmega accessories.
     sourceSets.main.resources.srcDir 'src/slotModTest/resources'
     dependencies {
-        // Versions for each Minecraft version are in versions/<mc>.properties. (On 26.4, Ohmega 1.5.23 crashed on
-        // every respawn; 1.5.24 is fine.)
+        // Their versions are in versions/1.21.1.properties.
         runtimeOnly "maven.modrinth:curios:${slotmod_curios}"
-        runtimeOnly "maven.modrinth:trinkets-updated:${slotmod_trinkets}"
+        runtimeOnly "maven.modrinth:accessories:${slotmod_accessories_neoforge}"
+        runtimeOnly "maven.modrinth:owo-lib:${slotmod_owo_neoforge}" // Accessories needs it
         runtimeOnly "maven.modrinth:ohmega:${slotmod_ohmega_neoforge}"
     }
 }
 
 // Optional: run the game tests next to a Creative Discovery jar, for example
-// ./gradlew :neoforge:runGameTestServer -PcreativeDiscovery=/path/to/creativediscovery-neoforge-26.4.jar
+// ./gradlew :neoforge:runGameTestServer -PcreativeDiscovery=/path/to/creativediscovery-neoforge-1.21.1.jar
 // With it loaded the tests play in survival. Test runtime only; the built jar does not depend on it.
 if (project.hasProperty('creativeDiscovery')) {
     dependencies {

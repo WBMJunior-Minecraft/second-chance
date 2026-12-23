@@ -57,13 +57,13 @@ public final class Config {
                 # Also keep other items that drop when you die (for example from mods) in the grave.
                 captureOtherDrops=%b
 
-                # Keep items from Curios, Trinkets Updated and Ohmega slots in the grave and put them back on claim.
+                # Keep items from Curios, Trinkets, Accessories and Ohmega slots in the grave and put them back on claim.
                 modSlots=%b
 
                 # How far (in blocks) to look for room for the grave block. 0 to 64.
                 searchRadius=%d
 
-                # Show a skull on the locator bar pointing at your newest grave (also needs the locatorBar game rule).
+                # Show a skull above the hotbar pointing at your newest grave.
                 locatorSkull=%b
                 """.formatted(ownerLockSeconds, xp.name().toLowerCase(Locale.ROOT), captureOtherDrops, modSlots, searchRadius, locatorSkull);
         try {

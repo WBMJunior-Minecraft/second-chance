@@ -13,7 +13,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.GameRules;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -53,8 +53,8 @@ public final class DeathCapture {
 
     public static void begin(ServerPlayer player, DamageSource source) {
         if (player.isSpectator() || PENDING.containsKey(player.getUUID())) return;
-        ServerLevel level = player.level();
-        if (level.getGameRules().get(GameRules.KEEP_INVENTORY)) return;
+        ServerLevel level = player.serverLevel();
+        if (level.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) return;
         Pending pending = new Pending(source);
         PENDING.put(player.getUUID(), pending);
         try {
@@ -75,7 +75,7 @@ public final class DeathCapture {
         Pending pending = PENDING.get(player.getUUID());
         if (pending == null || pending.committed) return;
         pending.committed = true;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         pending.xp = switch (Config.xp) {
             case VANILLA -> player.getExperienceReward(level, pending.source.getEntity());
             case ALL -> totalExperience(player);
@@ -135,7 +135,7 @@ public final class DeathCapture {
     /** Called for every entity added to a server level. Returns true when the entity was caught and must not be added. */
     public static boolean catchEntity(ServerLevel level, Entity entity) {
         ServerPlayer player = catching;
-        if (player == null || player.level() != level || !(entity instanceof ItemEntity item)) return false;
+        if (player == null || player.serverLevel() != level || !(entity instanceof ItemEntity item)) return false;
         Pending pending = PENDING.get(player.getUUID());
         if (pending == null) return false;
         ItemStack stack = item.getItem();

@@ -2,21 +2,21 @@ package io.github.wbmjunior.secondchance.gametest;
 
 import io.github.wbmjunior.secondchance.SecondChance;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
 import java.util.function.Consumer;
 
-/** Every Second Chance GameTest, shared by both loaders (Fabric @GameTest wrappers and SecondChanceNeoForgeGameTests). */
+/** Every Second Chance GameTest, shared by both loaders (SecondChanceFabricGameTests and SecondChanceNeoForgeGameTests). */
 public final class SecondChanceGameTests {
     /** Loaders can set up a mock player's connection before it joins (NeoForge: mark every mod channel as open). */
     public static java.util.function.Consumer<net.minecraft.network.Connection> mockConnectionSetup = c -> {};
 
     /** 9x6x9 area with a smooth stone floor at y=0. */
-    public static final Identifier STRUCTURE = SecondChance.id("empty");
+    public static final ResourceLocation STRUCTURE = SecondChance.id("empty");
 
     public record Test(String name, int maxTicks, Consumer<GameTestHelper> body) {
-        public Identifier id() { return SecondChance.id(name); }
+        public ResourceLocation id() { return SecondChance.id(name); }
         public void run(GameTestHelper helper) { body.accept(helper); }
     }
 
@@ -48,11 +48,19 @@ public final class SecondChanceGameTests {
             new Test("slot_error_while_taking_does_not_copy", 40, GraveTests::slotErrorWhileTakingDoesNotCopy),
             new Test("slot_error_while_claiming_does_not_copy", 40, GraveTests::slotErrorWhileClaimingDoesNotCopy),
             new Test("grave_changes_are_saved", 40, GraveTests::graveChangesAreSaved),
-            new Test("claim_opens_grave_nearby", 40, GraveTests::claimOpensGraveNearby));
+            new Test("claim_opens_grave_nearby", 40, GraveTests::claimOpensGraveNearby),
+            new Test("one_bad_grave_does_not_lose_the_others", 40, GraveTests::oneBadGraveDoesNotLoseTheOthers),
+            new Test("odd_items_and_names_are_saved", 40, GraveTests::oddItemsAndNamesAreSaved));
 
     private SecondChanceGameTests() {}
 
     public static List<Test> all() { return TESTS; }
+
+    /** The tests as 1.21.1's game test runner wants them. */
+    public static java.util.Collection<net.minecraft.gametest.framework.TestFunction> functions() {
+        return TESTS.stream().map(t -> new net.minecraft.gametest.framework.TestFunction("defaultBatch", SecondChance.MOD_ID + "." + t.name(),
+                STRUCTURE.toString(), t.maxTicks(), 0L, true, t.body())).toList();
+    }
 
     public static Test get(String name) {
         return TESTS.stream().filter(t -> t.name().equals(name)).findFirst()

@@ -21,7 +21,8 @@ public final class SlotProviders {
             list.add(new VanillaSlots());
             if (Config.modSlots) {
                 tryAdd(list, "curios", "Curios", CuriosSlots::new);
-                tryAdd(list, "trinkets_updated", "Trinkets Updated", TrinketsSlots::new);
+                tryAdd(list, "trinkets", "Trinkets", TrinketsSlots::new);
+                tryAdd(list, "accessories", "Accessories", AccessoriesSlots::new);
                 tryAdd(list, "ohmega", "Ohmega", OhmegaSlots::new);
             }
             providers = List.copyOf(list);
@@ -30,8 +31,7 @@ public final class SlotProviders {
     }
 
     private static void tryAdd(List<SlotProvider> list, String modId, String name, java.util.function.Supplier<SlotProvider> make) {
-        // Trinkets Updated is "trinkets_updated"; on Fabric it also provides the old "trinkets" id.
-        if (!SecondChance.isModLoaded(modId) && !(modId.equals("trinkets_updated") && SecondChance.isModLoaded("trinkets"))) return;
+        if (!SecondChance.isModLoaded(modId)) return;
         try {
             SlotProvider p = make.get();
             if (p.available()) {

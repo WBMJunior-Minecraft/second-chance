@@ -16,7 +16,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.DyeColor;
@@ -83,7 +83,7 @@ public class GraveMenu extends ChestMenu {
         if (GraveService.mayClaim(viewer, record)) {
             view.setItem(CLAIM, named(new ItemStack(Mc.dye(DyeColor.LIME)), Component.translatable("second_chance.menu.claim").withStyle(ChatFormatting.GREEN)));
         } else {
-            long left = GraveService.lockTicksLeft(viewer.level().getServer(), record);
+            long left = GraveService.lockTicksLeft(viewer.server, record);
             view.setItem(CLAIM, named(new ItemStack(Mc.dye(DyeColor.GRAY)),
                     Component.translatable("second_chance.menu.locked", GraveService.formatTicks(left)).withStyle(ChatFormatting.GRAY)));
         }
@@ -103,8 +103,8 @@ public class GraveMenu extends ChestMenu {
         List<Component> lines = new ArrayList<>();
         lines.add(plain(Component.translatable("second_chance.menu.contents", record.itemCount(), record.xp), ChatFormatting.GRAY));
         lines.add(plain(Component.translatable("second_chance.menu.where", record.pos.getX(), record.pos.getY(), record.pos.getZ(),
-                record.dimension.identifier().toString()), ChatFormatting.GRAY));
-        long lock = GraveService.lockTicksLeft(viewer.level().getServer(), record);
+                record.dimension.location().toString()), ChatFormatting.GRAY));
+        long lock = GraveService.lockTicksLeft(viewer.server, record);
         if (lock > 0) {
             lines.add(plain(Component.translatable("second_chance.menu.lock", record.ownerName, GraveService.formatTicks(lock)), ChatFormatting.GRAY));
         }
@@ -132,12 +132,12 @@ public class GraveMenu extends ChestMenu {
     }
 
     @Override
-    public void clicked(int slotIndex, int buttonNum, ContainerInput input, Player player) {
+    public void clicked(int slotIndex, int buttonNum, ClickType input, Player player) {
         if (slotIndex >= 0 && slotIndex < 54) {
-            if (input == ContainerInput.PICKUP && player == viewer) press(slotIndex);
+            if (input == ClickType.PICKUP && player == viewer) press(slotIndex);
             return;
         }
-        if (input == ContainerInput.QUICK_MOVE) return;
+        if (input == ClickType.QUICK_MOVE) return;
         super.clicked(slotIndex, buttonNum, input, player);
     }
 
@@ -180,7 +180,7 @@ public class GraveMenu extends ChestMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        if (GraveStore.of(viewer.level().getServer()).get(record.id) != record || record.isEmpty()) return false;
+        if (GraveStore.of(viewer.server).get(record.id) != record || record.isEmpty()) return false;
         if (!GraveService.mayClaim(viewer, record) && !GraveService.isOp(viewer)) return false;
         if (remote) return true;
         return record.placed && viewer.level().dimension().equals(record.dimension)

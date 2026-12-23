@@ -2,7 +2,7 @@ package io.github.wbmjunior.secondchance;
 
 import io.github.wbmjunior.secondchance.grave.GraveBlock;
 import io.github.wbmjunior.secondchance.grave.GraveBlockEntity;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,8 +22,8 @@ public final class SecondChance {
 
     private SecondChance() {}
 
-    public static Identifier id(String path) {
-        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }
 
     public static void init(Path configDir, Predicate<String> isModLoaded) {

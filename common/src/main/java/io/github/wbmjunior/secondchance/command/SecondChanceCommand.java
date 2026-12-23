@@ -32,20 +32,20 @@ public final class SecondChanceCommand {
                 .then(Commands.literal("list")
                         .executes(c -> list(c.getSource(), c.getSource().getPlayerOrException()))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .requires(Commands.hasPermission(Mc.GAMEMASTERS))
+                                .requires(Mc.GAMEMASTERS)
                                 .executes(c -> list(c.getSource(), EntityArgument.getPlayer(c, "player")))))
                 .then(Commands.literal("claim")
                         .executes(c -> claimNear(c.getSource().getPlayerOrException()))
                         .then(Commands.argument("n", Mc.atLeast(1))
                                 .executes(c -> claimNumber(c.getSource().getPlayerOrException(), Mc.getInt(c, "n")))))
                 .then(Commands.literal("open")
-                        .requires(Commands.hasPermission(Mc.GAMEMASTERS))
+                        .requires(Mc.GAMEMASTERS)
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(c -> open(c, 1))
                                 .then(Commands.argument("n", Mc.atLeast(1))
                                         .executes(c -> open(c, Mc.getInt(c, "n"))))))
                 .then(Commands.literal("restore")
-                        .requires(Commands.hasPermission(Mc.GAMEMASTERS))
+                        .requires(Mc.GAMEMASTERS)
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(c -> restore(c, 1))
                                 .then(Commands.argument("n", Mc.atLeast(1))
@@ -64,7 +64,7 @@ public final class SecondChanceCommand {
             int index = n++;
             long lock = GraveService.lockTicksLeft(source.getServer(), r);
             Component line = Component.translatable("second_chance.cmd.line", index, r.pos.getX(), r.pos.getY(), r.pos.getZ(),
-                    r.dimension.identifier().toString(), r.itemCount(), r.xp,
+                    r.dimension.location().toString(), r.itemCount(), r.xp,
                     lock > 0 ? Component.translatable("second_chance.cmd.locked", GraveService.formatTicks(lock)) : Component.empty(),
                     r.placed ? Component.empty() : Component.translatable("second_chance.cmd.noblock"));
             source.sendSuccess(() -> line, false);
@@ -80,7 +80,7 @@ public final class SecondChanceCommand {
         GraveRecord best = null;
         boolean bestOwn = false;
         double bestDist = Double.MAX_VALUE;
-        for (GraveRecord r : GraveStore.of(player.level().getServer()).all()) {
+        for (GraveRecord r : GraveStore.of(player.server).all()) {
             boolean own = r.owner.equals(player.getUUID());
             double dist = r.dimension.equals(player.level().dimension()) ? r.pos.distSqr(player.blockPosition()) : Double.MAX_VALUE;
             // A grave without a block has nothing to walk to: its owner may claim it from anywhere.
@@ -106,7 +106,7 @@ public final class SecondChanceCommand {
      * still has to be visited, so from farther than 8 blocks this only says where it is.
      */
     public static int claimNumber(ServerPlayer player, int n) {
-        List<GraveRecord> graves = GraveStore.of(player.level().getServer()).ofOwner(player.getUUID());
+        List<GraveRecord> graves = GraveStore.of(player.server).ofOwner(player.getUUID());
         if (n > graves.size()) {
             player.sendSystemMessage(Component.translatable("second_chance.cmd.no_such", player.getScoreboardName(), n).withStyle(ChatFormatting.RED));
             return 0;
@@ -120,7 +120,7 @@ public final class SecondChanceCommand {
                 && player.distanceToSqr(r.pos.getX() + 0.5, r.pos.getY() + 0.5, r.pos.getZ() + 0.5) <= 64.0;
         if (!near) {
             player.sendSystemMessage(Component.translatable("second_chance.cmd.go_to", n, r.pos.getX(), r.pos.getY(), r.pos.getZ(),
-                    r.dimension.identifier().toString()).withStyle(ChatFormatting.YELLOW));
+                    r.dimension.location().toString()).withStyle(ChatFormatting.YELLOW));
             return 0;
         }
         GraveService.openPreview(player, r, false);

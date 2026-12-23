@@ -1,33 +1,57 @@
 plugins {
     id 'sc.loader-conventions'
-    id 'net.fabricmc.fabric-loom'
+    id 'net.fabricmc.fabric-loom-remap'
 }
-
-// Code that differs between 26.x versions lives in src/compat, once per side of the change.
-sourceSets.main.java.srcDir("src/compat/${(minecraft_version ==~ /26\.[0-3](\..*)?/) ? 'pre26_4' : 'mc26_4'}/java")
 
 dependencies {
     minecraft("com.mojang:minecraft:${minecraft_version}")
-    implementation("net.fabricmc:fabric-loader:${fabric_loader_version}")
-    implementation("net.fabricmc.fabric-api:fabric-api:${fabric_api_version}")
+    mappings(loom.officialMojangMappings())
+    modImplementation("net.fabricmc:fabric-loader:${fabric_loader_version}")
+    modImplementation("net.fabricmc.fabric-api:fabric-api:${fabric_api_version}")
+}
+
+// Tests live in their own source sets, so they never ship in the mod's jar.
+// gametest: the shared game tests on a headless server. clienttest: a real client (Fabric has no client game test
+// API for 1.21.1), run under a virtual display by scripts/run-client-xvfb.sh.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+    clienttest {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
 }
 
 loom {
+    mods {
+        "${mod_id}" { sourceSet sourceSets.main }
+        "${mod_id}_gametest" { sourceSet sourceSets.gametest }
+        "${mod_id}_clienttest" { sourceSet sourceSets.clienttest }
+    }
     runs {
         client { client(); setConfigName('Fabric Client'); runDir('runs/client') }
         server { server(); setConfigName('Fabric Server'); runDir('runs/server'); programArg('--nogui') }
+        // Headless: runs every registered GameTest and exits non-zero on failure.
+        gameTest {
+            server()
+            setConfigName('Fabric Game Test')
+            runDir('build/run/gameTest')
+            source sourceSets.gametest
+            vmArg('-Dfabric-api.gametest')
+        }
+        clientTest {
+            client()
+            setConfigName('Fabric Client Test')
+            runDir('build/run/clientTest')
+            source sourceSets.clienttest
+            vmArg('-Dsecond_chance.clienttest=true')
+        }
     }
 }
-
-fabricApi {
-    configureTests {
-        createSourceSet = true
-        modId = "${mod_id}-test"
-        enableGameTests = true
-        enableClientGameTests = true
-        eula = true
-    }
-}
+// Like on main, a build runs the game tests too.
+tasks.named('check') { dependsOn('runGameTest') }
 
 // Optional: run the game tests with the slot mods Second Chance supports: ./gradlew :fabric:runGameTest -PslotMods
 // Test runtime only; the built jar does not depend on any of them.
@@ -38,21 +62,23 @@ if (project.hasProperty('slotMods')) {
             filter { includeGroup 'maven.modrinth' }
         }
     }
-    // Trinkets Updated gives players no slots by itself; this test-only data gives them a necklace and a glove slot, and tags the test items as Ohmega accessories.
+    // Trinkets gives players no slots by itself; this test-only data gives them a necklace and a glove slot, and tags the test items as Ohmega accessories.
     sourceSets.gametest.resources.srcDir 'src/slotModTest/resources'
     dependencies {
         // Versions for each Minecraft version are in versions/<mc>.properties.
-        runtimeOnly "maven.modrinth:trinkets-updated:${slotmod_trinkets}"
-        runtimeOnly "maven.modrinth:ohmega:${slotmod_ohmega_fabric}"
-        runtimeOnly "maven.modrinth:forge-config-api-port:${slotmod_forge_config_api_port}" // Ohmega needs it on Fabric
+        modRuntimeOnly "maven.modrinth:trinkets:${slotmod_trinkets}"
+        modRuntimeOnly "maven.modrinth:accessories:${slotmod_accessories_fabric}"
+        modRuntimeOnly "maven.modrinth:owo-lib:${slotmod_owo_fabric}" // Accessories needs it
+        modRuntimeOnly "maven.modrinth:ohmega:${slotmod_ohmega_fabric}"
+        modRuntimeOnly "maven.modrinth:forge-config-api-port:${slotmod_forge_config_api_port}" // Ohmega needs it on Fabric
     }
 }
 
 // Optional: run the game tests next to a Creative Discovery jar, for example
-// ./gradlew :fabric:runGameTest -PcreativeDiscovery=/path/to/creativediscovery-fabric-26.4.jar
+// ./gradlew :fabric:runGameTest -PcreativeDiscovery=/path/to/creativediscovery-fabric-1.21.1.jar
 // With it loaded the tests play in survival. Test runtime only; the built jar does not depend on it.
 if (project.hasProperty('creativeDiscovery')) {
     dependencies {
-        runtimeOnly files(project.property('creativeDiscovery'))
+        modRuntimeOnly files(project.property('creativeDiscovery'))
     }
 }

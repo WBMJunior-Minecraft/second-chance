@@ -10,22 +10,18 @@ import net.minecraft.world.item.ItemStack;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
-/** Trinkets Updated (Fabric and NeoForge). Keys: "trinkets:&lt;group&gt;/&lt;slot&gt;#&lt;index&gt;", cosmetic "#c&lt;index&gt;". */
+/** Trinkets (Fabric; Trinkets Updated, its successor on 26.x, has no 1.21.1 build). Keys: "trinkets:&lt;group&gt;/&lt;slot&gt;#&lt;index&gt;". */
 final class TrinketsSlots implements SlotProvider {
-    private final Method getAttachment;
+    private final Method getComponent;
     private final Method getInventory;
-    private final Method getCosmetic;
-    private final Method setCosmetic;
 
     TrinketsSlots() {
-        Class<?> api = Reflect.type("eu.pb4.trinkets.api.TrinketsApi");
-        Class<?> attachment = Reflect.type("eu.pb4.trinkets.api.TrinketAttachment");
-        Class<?> inventory = Reflect.type("eu.pb4.trinkets.api.TrinketInventory");
-        getAttachment = Reflect.method(api, "getAttachment", LivingEntity.class);
-        getInventory = Reflect.method(attachment, "getInventory");
-        getCosmetic = Reflect.method(inventory, "getCosmeticItem", int.class);
-        setCosmetic = Reflect.method(inventory, "setCosmeticItem", int.class, ItemStack.class);
+        Class<?> api = Reflect.type("dev.emi.trinkets.api.TrinketsApi");
+        Class<?> component = Reflect.type("dev.emi.trinkets.api.TrinketComponent");
+        getComponent = Reflect.method(api, "getTrinketComponent", LivingEntity.class);
+        getInventory = Reflect.method(component, "getInventory");
     }
 
     @Override
@@ -35,13 +31,13 @@ final class TrinketsSlots implements SlotProvider {
 
     @Override
     public boolean available() {
-        return getAttachment != null && getInventory != null && getCosmetic != null && setCosmetic != null;
+        return getComponent != null && getInventory != null;
     }
 
     private Map<?, ?> groups(ServerPlayer player) {
-        Object attachment = Reflect.call(getAttachment, null, player);
-        if (attachment == null) return Map.of();
-        return Reflect.call(getInventory, attachment) instanceof Map<?, ?> m ? m : Map.of();
+        Object opt = Reflect.call(getComponent, null, player);
+        if (!(opt instanceof Optional<?> o) || o.isEmpty()) return Map.of();
+        return Reflect.call(getInventory, o.get()) instanceof Map<?, ?> m ? m : Map.of();
     }
 
     @Override
@@ -62,11 +58,6 @@ final class TrinketsSlots implements SlotProvider {
                             if (inv.getItem(i).isEmpty()) out.add(new SavedStack(prefix + i, copy));
                         }
                     }
-                    if (Reflect.call(getCosmetic, inv, i) instanceof ItemStack c && !c.isEmpty()) {
-                        ItemStack copy = c.copy();
-                        Reflect.call(setCosmetic, inv, i, ItemStack.EMPTY);
-                        if (Reflect.call(getCosmetic, inv, i) instanceof ItemStack now && now.isEmpty()) out.add(new SavedStack(prefix + "c" + i, copy));
-                    }
                 }
                 inv.setChanged();
             }
@@ -86,7 +77,7 @@ final class TrinketsSlots implements SlotProvider {
         return keys;
     }
 
-    private record Spot(Container inv, int index, boolean cosmetic) {}
+    private record Spot(Container inv, int index) {}
 
     /** The trinket inventory and index a key points at, or null. */
     private Spot locate(ServerPlayer player, String key) {
@@ -98,28 +89,25 @@ final class TrinketsSlots implements SlotProvider {
         String group = rest.substring(0, slash);
         String name = rest.substring(slash + 1, hash);
         String idx = rest.substring(hash + 1);
-        boolean cosmetic = idx.startsWith("c");
         int i;
         try {
-            i = Integer.parseInt(cosmetic ? idx.substring(1) : idx);
+            i = Integer.parseInt(idx);
         } catch (NumberFormatException e) {
             return null;
         }
         if (!(groups(player).get(group) instanceof Map<?, ?> slots) || !(slots.get(name) instanceof Container inv)) return null;
         if (i < 0 || i >= inv.getContainerSize()) return null;
-        return new Spot(inv, i, cosmetic);
+        return new Spot(inv, i);
     }
 
     private ItemStack get(Spot at) {
-        if (!at.cosmetic()) return at.inv().getItem(at.index());
-        return Reflect.call(getCosmetic, at.inv(), at.index()) instanceof ItemStack c ? c : ItemStack.EMPTY;
+        return at.inv().getItem(at.index());
     }
 
     @Override
     public boolean putBack(ServerPlayer player, SavedStack s) {
         Spot at = locate(player, s.slot());
         if (at == null || !get(at).isEmpty()) return false;
-        if (at.cosmetic()) return Boolean.TRUE.equals(Reflect.call(setCosmetic, at.inv(), at.index(), s.stack()));
         at.inv().setItem(at.index(), s.stack());
         at.inv().setChanged();
         return true;

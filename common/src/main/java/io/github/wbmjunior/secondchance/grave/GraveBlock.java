@@ -29,7 +29,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /** The grave: looks like the owner's head, can't be broken, pushed, burned or blown up. Right-click opens the preview. */
 public class GraveBlock extends GraveBlockBase {
     public static final IntegerProperty ROTATION = BlockStateProperties.ROTATION_16;
-    private static final VoxelShape SHAPE = Block.column(8.0, 0.0, 8.0);
+    private static final VoxelShape SHAPE = Block.box(4.0, 0.0, 4.0, 12.0, 8.0, 12.0);
 
     public GraveBlock(BlockBehaviour.Properties properties) {
         super(properties);
@@ -74,11 +74,11 @@ public class GraveBlock extends GraveBlockBase {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer sp) GraveService.open(sp, pos);
-        return InteractionResult.SUCCESS;
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override
-    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
+    protected ItemStack pickedItem(LevelReader level, BlockPos pos) {
         ItemStack head = new ItemStack(Items.PLAYER_HEAD);
         if (level.getBlockEntity(pos) instanceof GraveBlockEntity grave && grave.owner() != null) {
             head.set(DataComponents.PROFILE, grave.owner());

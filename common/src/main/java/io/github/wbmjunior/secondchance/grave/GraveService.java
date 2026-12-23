@@ -12,7 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.state.properties.RotationSegment;
@@ -41,20 +40,20 @@ public final class GraveService {
 
     public static GraveRecord create(ServerPlayer player, List<SavedStack> items, int xp) {
         if (items.isEmpty() && xp <= 0) return null;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         MinecraftServer server = level.getServer();
         BlockPos start = GravePlacer.start(player);
         BlockPos pos = start == null ? null : GravePlacer.find(level, start, Config.searchRadius);
-        if (start == null) start = player.blockPosition().atY(level.getMinY());
+        if (start == null) start = player.blockPosition().atY(level.getMinBuildHeight());
         int rotation = RotationSegment.convertToSegment(player.getYRot() + 180.0F);
         long now = now(server);
-        GraveRecord r = new GraveRecord(UUID.randomUUID(), player.getUUID(), player.getGameProfile().name(),
-                ResolvableProfile.createResolved(player.getGameProfile()), level.dimension(), pos != null ? pos : start,
-                rotation, now, now + Config.ownerLockSeconds * 20L, new ArrayList<>(items), xp, false);
+        GraveRecord r = new GraveRecord(UUID.randomUUID(), player.getUUID(), player.getGameProfile().getName(),
+                new ResolvableProfile(player.getGameProfile()), level.dimension(), pos != null ? pos : start,
+                rotation, now, now + Config.ownerLockSeconds * 20L, SavedStack.savable(items), xp, false);
         if (pos != null) r.placed = placeBlock(level, r);
         GraveStore.of(server).add(r);
         TELL_ON_RESPAWN.add(player.getUUID());
-        SecondChance.LOG.info("Grave for {} at {} {} with {} stacks and {} xp{}", r.ownerName, r.dimension.identifier(), r.pos.toShortString(),
+        SecondChance.LOG.info("Grave for {} at {} {} with {} stacks and {} xp{}", r.ownerName, r.dimension.location(), r.pos.toShortString(),
                 r.items.size(), r.xp, r.placed ? "" : " (no room for the block; claim with /secondchance claim)");
         return r;
     }
@@ -83,7 +82,7 @@ public final class GraveService {
     public static void onRespawn(ServerPlayer player) {
         GraveMarkers.update(player);
         if (!TELL_ON_RESPAWN.remove(player.getUUID())) return;
-        List<GraveRecord> mine = GraveStore.of(player.level().getServer()).ofOwner(player.getUUID());
+        List<GraveRecord> mine = GraveStore.of(player.server).ofOwner(player.getUUID());
         if (mine.isEmpty()) return;
         GraveRecord r = mine.getFirst();
         Component where = Component.literal(r.pos.getX() + " " + r.pos.getY() + " " + r.pos.getZ()).withStyle(ChatFormatting.YELLOW);
@@ -95,12 +94,12 @@ public final class GraveService {
 
     public static Component dimensionName(GraveRecord r) {
         // "the Overworld" for the three vanilla dimensions; a modded one shows its id unless a resource pack names it.
-        var id = r.dimension.identifier();
+        var id = r.dimension.location();
         return Component.translatableWithFallback("second_chance.dimension." + id.getNamespace() + "." + id.getPath(), id.toString());
     }
 
     public static boolean isOp(ServerPlayer player) {
-        return player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+        return player.hasPermissions(net.minecraft.commands.Commands.LEVEL_GAMEMASTERS);
     }
 
     public static long lockTicksLeft(MinecraftServer server, GraveRecord r) {
@@ -108,12 +107,12 @@ public final class GraveService {
     }
 
     public static boolean mayClaim(ServerPlayer player, GraveRecord r) {
-        return r.owner.equals(player.getUUID()) || lockTicksLeft(player.level().getServer(), r) == 0;
+        return r.owner.equals(player.getUUID()) || lockTicksLeft(player.server, r) == 0;
     }
 
     /** Right-click on a grave block. */
     public static void open(ServerPlayer player, BlockPos pos) {
-        MinecraftServer server = player.level().getServer();
+        MinecraftServer server = player.server;
         GraveStore store = GraveStore.of(server);
         GraveRecord r = null;
         if (player.level().getBlockEntity(pos) instanceof GraveBlockEntity be && be.graveId() != null) r = store.get(be.graveId());
@@ -134,7 +133,7 @@ public final class GraveService {
         }
         boolean claim = mayClaim(player, r);
         if (!claim && !isOp(player)) {
-            player.sendSystemMessage(Component.translatable("second_chance.locked", r.ownerName, formatTicks(lockTicksLeft(player.level().getServer(), r)))
+            player.sendSystemMessage(Component.translatable("second_chance.locked", r.ownerName, formatTicks(lockTicksLeft(player.server, r)))
                     .withStyle(ChatFormatting.RED));
             return;
         }
@@ -202,7 +201,7 @@ public final class GraveService {
      * into free inventory space. What does not fit stays in the grave. Returns the number of items taken.
      */
     public static int claim(ServerPlayer player, GraveRecord r) {
-        MinecraftServer server = player.level().getServer();
+        MinecraftServer server = player.server;
         GraveStore store = GraveStore.of(server);
         if (store.get(r.id) != r || !mayClaim(player, r) || !player.isAlive()) return 0;
         List<SavedStack> left = new ArrayList<>();
@@ -253,7 +252,7 @@ public final class GraveService {
 
     /** Gives a grave's contents straight to a player (op command), wherever both are. */
     public static int restore(ServerPlayer target, GraveRecord r) {
-        MinecraftServer server = target.level().getServer();
+        MinecraftServer server = target.server;
         GraveStore store = GraveStore.of(server);
         if (store.get(r.id) != r || !target.isAlive()) return 0;
         int count = r.itemCount();

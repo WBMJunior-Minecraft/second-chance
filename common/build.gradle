@@ -5,8 +5,8 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
-// Game names that moved between 26.x versions are wrapped in compat.Mc, one copy per version in src/compat.
-def compatDir = 'mc26_' + project.property('minecraft_version').toString().split('\\.')[1]
+// Game names that differ from 26.x are wrapped in compat.Mc, like on the main branch. This branch has one copy.
+def compatDir = 'mc1_21_1'
 sourceSets.main.java.srcDir("src/compat/${compatDir}/java")
 
 neoForge {

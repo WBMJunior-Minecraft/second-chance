@@ -1,26 +1,25 @@
 package io.github.wbmjunior.secondchance.waypoint;
 
+import io.github.wbmjunior.secondchance.net.MarkerPayload;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.protocol.game.ClientboundTrackedWaypointPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.waypoints.Waypoint;
-import net.minecraft.world.waypoints.WaypointStyleAsset;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 /**
- * Locator-bar markers that only one player sees, pinned to a block in one dimension. A marker is shown while the
+ * Markers above the hotbar that only one player sees (26.x puts them on the locator bar), pinned to a block in one dimension. A marker is shown while the
  * player is in its dimension and hidden otherwise. Reusable: anything that wants "point this player at that block"
  * calls {@link #set} and {@link #clear}, and the loader glue calls {@link #refresh} on login, respawn and dimension
  * change and {@link #forget} on logout.
  */
 public final class PrivateWaypoints {
-    public record Marker(UUID id, ResourceKey<Level> dimension, BlockPos pos, ResourceKey<WaypointStyleAsset> style, int rgb) {}
+    public record Marker(UUID id, ResourceKey<Level> dimension, BlockPos pos) {}
 
     private static final class State {
         final Map<String, Marker> wanted = new HashMap<>();
@@ -28,6 +27,9 @@ public final class PrivateWaypoints {
     }
 
     private static final Map<UUID, State> PLAYERS = new HashMap<>();
+
+    /** Sends a payload to a player whose game knows it. Set by each loader. */
+    public static BiConsumer<ServerPlayer, MarkerPayload> sender = (player, payload) -> {};
 
     private PrivateWaypoints() {}
 
@@ -58,17 +60,14 @@ public final class PrivateWaypoints {
             Marker shown = s.shown.get(key);
             Marker want = s.wanted.get(key);
             if (want == null || !want.equals(shown) || !shown.dimension().equals(here)) {
-                player.connection.send(ClientboundTrackedWaypointPacket.removeWaypoint(shown.id()));
+                sender.accept(player, new MarkerPayload(shown.id(), Optional.empty()));
                 s.shown.remove(key);
             }
         }
         for (Map.Entry<String, Marker> e : s.wanted.entrySet()) {
             Marker m = e.getValue();
             if (!m.dimension().equals(here) || s.shown.containsKey(e.getKey())) continue;
-            Waypoint.Icon icon = new Waypoint.Icon();
-            icon.style = m.style();
-            icon.color = Optional.of(m.rgb());
-            player.connection.send(ClientboundTrackedWaypointPacket.addWaypointPosition(m.id(), icon, m.pos()));
+            sender.accept(player, new MarkerPayload(m.id(), Optional.of(m.pos())));
             s.shown.put(e.getKey(), m);
         }
     }
@@ -77,7 +76,7 @@ public final class PrivateWaypoints {
     public static void resend(ServerPlayer player) {
         State s = PLAYERS.get(player.getUUID());
         if (s == null) return;
-        for (Marker m : s.shown.values()) player.connection.send(ClientboundTrackedWaypointPacket.removeWaypoint(m.id()));
+        for (Marker m : s.shown.values()) sender.accept(player, new MarkerPayload(m.id(), Optional.empty()));
         s.shown.clear();
         refresh(player);
     }

@@ -1,5 +1,6 @@
 package io.github.wbmjunior.secondchance.grave;
 
+import io.github.wbmjunior.secondchance.compat.Mc;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
@@ -26,23 +27,23 @@ public final class GravePlacer {
      * which makes the grave one without a block.
      */
     public static BlockPos start(ServerPlayer player) {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         BlockPos pos = player.blockPosition();
-        if (pos.getY() < level.getMinY()) return voidStart(level, pos);
-        int y = Math.max(level.getMinY() + 1, Math.min(level.getMaxY() - 1, pos.getY()));
+        if (pos.getY() < level.getMinBuildHeight()) return voidStart(level, pos);
+        int y = Math.max(level.getMinBuildHeight() + 1, Math.min(Mc.maxY(level) - 1, pos.getY()));
         return new BlockPos(pos.getX(), y, pos.getZ());
     }
 
     private static BlockPos voidStart(ServerLevel level, BlockPos pos) {
-        BlockPos bottom = pos.atY(level.getMinY());
+        BlockPos bottom = pos.atY(level.getMinBuildHeight());
         if (level.isLoaded(bottom)) {
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
             // Ground somewhere below: the grave sits on top of it. Nothing at all: the lowest block of the world.
-            return top > level.getMinY() ? new BlockPos(pos.getX(), Math.min(top, level.getMaxY() - 1), pos.getZ()) : bottom;
+            return top > level.getMinBuildHeight() ? new BlockPos(pos.getX(), Math.min(top, Mc.maxY(level) - 1), pos.getZ()) : bottom;
         }
         // The column isn't loaded (rare: the player was just in it). Use a known spot in that dimension.
         if (level.dimension().equals(Level.END)) return ServerLevel.END_SPAWN_POINT;
-        GlobalPos spawn = level.getRespawnData().globalPos();
+        GlobalPos spawn = GlobalPos.of(Level.OVERWORLD, level.getServer().overworld().getSharedSpawnPos());
         if (spawn.dimension().equals(level.dimension())) return spawn.pos();
         return null;
     }
@@ -80,7 +81,7 @@ public final class GravePlacer {
 
     /** DRY = free, WET = free but has water (or another fluid), LAVA = free but in lava, NONE = can't use. */
     static int fits(ServerLevel level, BlockPos p) {
-        if (!level.isInWorldBounds(p) || p.getY() >= level.getMaxY() || !level.getWorldBorder().isWithinBounds(p) || !level.isLoaded(p)) return NONE;
+        if (!level.isInWorldBounds(p) || p.getY() >= Mc.maxY(level) || !level.getWorldBorder().isWithinBounds(p) || !level.isLoaded(p)) return NONE;
         BlockState state = level.getBlockState(p);
         if (state.hasBlockEntity()) return NONE;
         if (!state.isAir() && !state.canBeReplaced()) return NONE;
