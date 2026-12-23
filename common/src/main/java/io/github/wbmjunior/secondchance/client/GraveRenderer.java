@@ -1,6 +1,7 @@
 package io.github.wbmjunior.secondchance.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.wbmjunior.secondchance.compat.ClientMc;
 import io.github.wbmjunior.secondchance.grave.GraveBlock;
 import io.github.wbmjunior.secondchance.grave.GraveBlockEntity;
 import net.minecraft.client.model.object.skull.SkullModelBase;
@@ -60,6 +61,6 @@ public class GraveRenderer implements BlockEntityRenderer<GraveBlockEntity, Grav
         SkullBlockRenderer.submitSkull(state.animationProgress, poseStack, collector, state.lightCoords, model, state.renderType, 0, state.breakProgress);
         poseStack.popPose();
         // Drawn like a player's name tag: faces the camera, readable through blocks, faint when hidden.
-        if (state.label != null) collector.submitNameTag(poseStack, LABEL_AT, 0, state.label, true, state.lightCoords, camera);
+        if (state.label != null) ClientMc.nameTag(collector, poseStack, LABEL_AT, state.label, state.lightCoords, state.blockPos, camera);
     }
 }

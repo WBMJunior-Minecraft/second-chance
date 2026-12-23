@@ -1,5 +1,6 @@
 package io.github.wbmjunior.secondchance.menu;
 
+import io.github.wbmjunior.secondchance.compat.Mc;
 import io.github.wbmjunior.secondchance.capture.SlotProviders;
 import io.github.wbmjunior.secondchance.grave.GraveRecord;
 import io.github.wbmjunior.secondchance.grave.GraveService;
@@ -73,17 +74,17 @@ public class GraveMenu extends ChestMenu {
             int n = page * GRID + i;
             view.setItem(i, n < record.items.size() ? shown(record.items.get(n)) : ItemStack.EMPTY);
         }
-        ItemStack pane = named(new ItemStack(Items.STAINED_GLASS_PANE.pick(DyeColor.BLACK)), Component.literal(" "));
+        ItemStack pane = named(new ItemStack(Mc.blackPane()), Component.literal(" "));
         for (int i = GRID; i < 54; i++) view.setItem(i, pane.copy());
         if (page > 0) view.setItem(PREV, named(new ItemStack(Items.ARROW), Component.translatable("second_chance.menu.prev")));
         if (page < pages() - 1) view.setItem(NEXT, named(new ItemStack(Items.ARROW), Component.translatable("second_chance.menu.next")));
         view.setItem(INFO, info());
         view.setItem(CLOSE, named(new ItemStack(Items.BARRIER), Component.translatable("second_chance.menu.close")));
         if (GraveService.mayClaim(viewer, record)) {
-            view.setItem(CLAIM, named(new ItemStack(Items.DYE.pick(DyeColor.LIME)), Component.translatable("second_chance.menu.claim").withStyle(ChatFormatting.GREEN)));
+            view.setItem(CLAIM, named(new ItemStack(Mc.dye(DyeColor.LIME)), Component.translatable("second_chance.menu.claim").withStyle(ChatFormatting.GREEN)));
         } else {
             long left = GraveService.lockTicksLeft(viewer.level().getServer(), record);
-            view.setItem(CLAIM, named(new ItemStack(Items.DYE.pick(DyeColor.GRAY)),
+            view.setItem(CLAIM, named(new ItemStack(Mc.dye(DyeColor.GRAY)),
                     Component.translatable("second_chance.menu.locked", GraveService.formatTicks(left)).withStyle(ChatFormatting.GRAY)));
         }
     }

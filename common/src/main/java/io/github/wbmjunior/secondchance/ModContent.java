@@ -10,8 +10,6 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 
-import java.util.Set;
-
 /** Builds the mod's block and block entity type. Loaders register them under {@link #GRAVE_ID}. */
 public final class ModContent {
     public static final Identifier GRAVE_ID = SecondChance.id("grave");
@@ -31,7 +29,7 @@ public final class ModContent {
     }
 
     public static BlockEntityType<GraveBlockEntity> makeGraveEntity() {
-        BlockEntityType<GraveBlockEntity> type = new BlockEntityType<>(GraveBlockEntity::new, Set.of(SecondChance.GRAVE));
+        BlockEntityType<GraveBlockEntity> type = Mc.blockEntityType(GraveBlockEntity::new, SecondChance.GRAVE);
         SecondChance.GRAVE_ENTITY = type;
         return type;
     }
