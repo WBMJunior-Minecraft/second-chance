@@ -33,9 +33,11 @@ if (project.hasProperty('slotMods')) {
     // Curios gives players no slots by itself; this test-only data gives them Curios ring and necklace slots and Trinkets necklace and glove slots.
     sourceSets.main.resources.srcDir 'src/slotModTest/resources'
     dependencies {
-        runtimeOnly 'maven.modrinth:curios:kSx3HRFK'           // Curios 18.0.0-beta.2+26.4
-        runtimeOnly 'maven.modrinth:trinkets-updated:vL6jFN3i' // Trinkets Updated 4.3.1+26.4
-        runtimeOnly 'maven.modrinth:ohmega:SkUqg1W0'           // Ohmega 1.5.24 (1.5.23 crashed on every respawn with this NeoForge build)
+        // Versions for each Minecraft version are in versions/<mc>.properties. (On 26.4, Ohmega 1.5.23 crashed on
+        // every respawn; 1.5.24 is fine.)
+        runtimeOnly "maven.modrinth:curios:${slotmod_curios}"
+        runtimeOnly "maven.modrinth:trinkets-updated:${slotmod_trinkets}"
+        runtimeOnly "maven.modrinth:ohmega:${slotmod_ohmega_neoforge}"
     }
 }
 

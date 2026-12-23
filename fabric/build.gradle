@@ -38,9 +38,10 @@ if (project.hasProperty('slotMods')) {
     // Trinkets Updated gives players no slots by itself; this test-only data gives them a necklace and a glove slot, and tags the test items as Ohmega accessories.
     sourceSets.gametest.resources.srcDir 'src/slotModTest/resources'
     dependencies {
-        runtimeOnly 'maven.modrinth:trinkets-updated:vL6jFN3i'      // Trinkets Updated 4.3.1+26.4
-        runtimeOnly 'maven.modrinth:ohmega:1JFr304J'                // Ohmega 1.5.23 for Fabric
-        runtimeOnly 'maven.modrinth:forge-config-api-port:SzVdWkgY' // Forge Config API Port 26.4.2, which Ohmega needs
+        // Versions for each Minecraft version are in versions/<mc>.properties.
+        runtimeOnly "maven.modrinth:trinkets-updated:${slotmod_trinkets}"
+        runtimeOnly "maven.modrinth:ohmega:${slotmod_ohmega_fabric}"
+        runtimeOnly "maven.modrinth:forge-config-api-port:${slotmod_forge_config_api_port}" // Ohmega needs it on Fabric
     }
 }
 

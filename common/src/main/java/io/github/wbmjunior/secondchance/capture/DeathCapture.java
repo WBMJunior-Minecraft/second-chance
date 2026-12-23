@@ -1,8 +1,8 @@
 package io.github.wbmjunior.secondchance.capture;
 
-import net.minecraft.util.Prediction;
 import io.github.wbmjunior.secondchance.Config;
 import io.github.wbmjunior.secondchance.SecondChance;
+import io.github.wbmjunior.secondchance.compat.Mc;
 import io.github.wbmjunior.secondchance.grave.GraveService;
 import io.github.wbmjunior.secondchance.grave.SavedStack;
 import net.minecraft.server.level.ServerLevel;
@@ -98,7 +98,7 @@ public final class DeathCapture {
                 GraveService.create(player, pending.items, pending.xp);
             } catch (RuntimeException e) {
                 SecondChance.LOG.error("Could not make a grave for {}; dropping the items instead", player.getScoreboardName(), e);
-                for (SavedStack s : pending.items) player.drop(s.stack(), true, Prediction.SERVER_ONLY);
+                for (SavedStack s : pending.items) Mc.drop(player, s.stack(), true);
             }
         } else {
             giveBack(player, pending.items);
@@ -127,7 +127,7 @@ public final class DeathCapture {
             if (!back) {
                 ItemStack rest = s.stack();
                 InventoryInsert.insert(player.getInventory(), rest);
-                if (!rest.isEmpty()) player.drop(rest, false, Prediction.SERVER_ONLY);
+                if (!rest.isEmpty()) Mc.drop(player, rest, false);
             }
         }
     }
