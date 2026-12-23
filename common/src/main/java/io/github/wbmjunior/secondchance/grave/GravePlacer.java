@@ -4,7 +4,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -45,9 +47,12 @@ public final class GravePlacer {
         return null;
     }
 
-    /** Nearest place for the grave within {@code radius}: air or a replaceable block, dry spots first. Null if none. */
+    /**
+     * Nearest place for the grave within {@code radius}: air or a replaceable block. In each ring a dry spot wins over
+     * one in water; a spot in lava is used only when there is nothing else in the whole radius. Null if none.
+     */
     public static BlockPos find(ServerLevel level, BlockPos start, int radius) {
-        BlockPos wet = null;
+        BlockPos lava = null;
         int done = -1;
         for (int ring : RINGS) {
             if (ring > radius) ring = radius;
@@ -58,23 +63,29 @@ public final class GravePlacer {
                 if (d > done) shell.add(p.immutable());
             }
             shell.sort(Comparator.comparingDouble(p -> p.distSqr(start)));
+            BlockPos wet = null;
             for (BlockPos p : shell) {
                 int fit = fits(level, p);
-                if (fit == 2) return p;
-                if (fit == 1 && wet == null) wet = p;
+                if (fit == DRY) return p;
+                if (fit == WET && wet == null) wet = p;
+                if (fit == LAVA && lava == null) lava = p;
             }
             if (wet != null) return wet;
             done = ring;
         }
-        return wet;
+        return lava;
     }
 
-    /** 2 = dry and free, 1 = free but has fluid, 0 = can't use. */
+    static final int NONE = 0, LAVA = 1, WET = 2, DRY = 3;
+
+    /** DRY = free, WET = free but has water (or another fluid), LAVA = free but in lava, NONE = can't use. */
     static int fits(ServerLevel level, BlockPos p) {
-        if (!level.isInWorldBounds(p) || p.getY() >= level.getMaxY() || !level.getWorldBorder().isWithinBounds(p) || !level.isLoaded(p)) return 0;
+        if (!level.isInWorldBounds(p) || p.getY() >= level.getMaxY() || !level.getWorldBorder().isWithinBounds(p) || !level.isLoaded(p)) return NONE;
         BlockState state = level.getBlockState(p);
-        if (state.hasBlockEntity()) return 0;
-        if (!state.isAir() && !state.canBeReplaced()) return 0;
-        return state.getFluidState().isEmpty() ? 2 : 1;
+        if (state.hasBlockEntity()) return NONE;
+        if (!state.isAir() && !state.canBeReplaced()) return NONE;
+        FluidState fluid = state.getFluidState();
+        if (fluid.isEmpty()) return DRY;
+        return fluid.is(FluidTags.LAVA) ? LAVA : WET;
     }
 }

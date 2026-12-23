@@ -127,6 +127,11 @@ public final class GraveService {
     }
 
     public static void openPreview(ServerPlayer player, GraveRecord r, boolean remote) {
+        // A player on the death screen can still type commands; items given to them now would vanish on respawn.
+        if (!player.isAlive()) {
+            player.sendSystemMessage(Component.translatable("second_chance.dead").withStyle(ChatFormatting.RED));
+            return;
+        }
         boolean claim = mayClaim(player, r);
         if (!claim && !isOp(player)) {
             player.sendSystemMessage(Component.translatable("second_chance.locked", r.ownerName, formatTicks(lockTicksLeft(player.level().getServer(), r)))
@@ -199,7 +204,7 @@ public final class GraveService {
     public static int claim(ServerPlayer player, GraveRecord r) {
         MinecraftServer server = player.level().getServer();
         GraveStore store = GraveStore.of(server);
-        if (store.get(r.id) != r || !mayClaim(player, r)) return 0;
+        if (store.get(r.id) != r || !mayClaim(player, r) || !player.isAlive()) return 0;
         List<SavedStack> left = new ArrayList<>();
         int taken = 0;
         // First everything that has a slot to go back to, so free space doesn't get used up by loose items first.
@@ -207,12 +212,7 @@ public final class GraveService {
         for (SavedStack s : r.items) {
             SlotProvider p = SavedStack.LOOSE.equals(s.slot()) ? null : SlotProviders.of(s);
             ItemStack copy = s.stack().copy();
-            boolean back = false;
-            try {
-                back = p != null && p.putBack(player, new SavedStack(s.slot(), copy));
-            } catch (RuntimeException | LinkageError e) {
-                SecondChance.LOG.warn("Could not put an item back into {} slots", p.id(), e);
-            }
+            boolean back = p != null && SlotProviders.putBackSafely(p, player, new SavedStack(s.slot(), copy));
             if (back) taken += copy.getCount();
             else later.add(s);
         }
@@ -255,7 +255,7 @@ public final class GraveService {
     public static int restore(ServerPlayer target, GraveRecord r) {
         MinecraftServer server = target.level().getServer();
         GraveStore store = GraveStore.of(server);
-        if (store.get(r.id) != r) return 0;
+        if (store.get(r.id) != r || !target.isAlive()) return 0;
         int count = r.itemCount();
         io.github.wbmjunior.secondchance.capture.DeathCapture.giveBack(target, r.items);
         if (r.xp > 0) target.giveExperiencePoints(r.xp);

@@ -39,7 +39,16 @@ public final class SecondChanceGameTests {
             new Test("explosions_leave_graves_alone", 40, GraveTests::explosionsLeaveGravesAlone),
             new Test("grave_shows_owner_name", 40, GraveTests::graveShowsOwnerName),
             new Test("graves_survive_saving", 40, GraveTests::gravesSurviveSaving),
-            new Test("mod_slots_round_trip", 40, GraveTests::modSlotsRoundTrip));
+            new Test("mod_slots_round_trip", 40, GraveTests::modSlotsRoundTrip),
+            new Test("lava_death_puts_grave_on_dry_land", 40, GraveTests::lavaDeathPutsGraveOnDryLand),
+            new Test("dead_player_gets_nothing_from_the_grave", 40, GraveTests::deadPlayerGetsNothingFromTheGrave),
+            new Test("crafting_grid_goes_to_grave", 40, GraveTests::craftingGridGoesToGrave),
+            new Test("two_deaths_in_one_spot_make_two_graves", 40, GraveTests::twoDeathsInOneSpotMakeTwoGraves),
+            new Test("error_during_death_keeps_items", 40, GraveTests::errorDuringDeathKeepsItems),
+            new Test("slot_error_while_taking_does_not_copy", 40, GraveTests::slotErrorWhileTakingDoesNotCopy),
+            new Test("slot_error_while_claiming_does_not_copy", 40, GraveTests::slotErrorWhileClaimingDoesNotCopy),
+            new Test("grave_changes_are_saved", 40, GraveTests::graveChangesAreSaved),
+            new Test("claim_opens_grave_nearby", 40, GraveTests::claimOpensGraveNearby));
 
     private SecondChanceGameTests() {}
 

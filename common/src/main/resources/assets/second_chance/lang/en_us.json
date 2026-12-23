@@ -4,6 +4,7 @@
   "second_chance.respawn.grave": "Your things are safe in your grave at %s in %s. Follow the skull on your locator bar.",
   "second_chance.respawn.virtual": "There was no room for a grave block, so your things are kept for you (near %s in %s). Type /secondchance claim to get them back.",
   "second_chance.empty": "This grave is empty.",
+  "second_chance.dead": "Respawn first, then claim your grave.",
   "second_chance.locked": "This grave belongs to %s. Others can open it in %s.",
   "second_chance.claimed": "You took everything from the grave.",
   "second_chance.claimed_some": "Your inventory is full. %s items are still in the grave.",
@@ -40,6 +41,7 @@
   "second_chance.cmd.no_such": "%s has no grave number %s.",
   "second_chance.cmd.go_to": "Grave %s is at %s %s %s in %s. Follow the skull on your locator bar, then right-click the grave or use this command within 8 blocks of it.",
   "second_chance.cmd.restored": "Gave %s items back to %s.",
+  "second_chance.cmd.dead": "%s is dead. Try again after they respawn, or their items would be lost.",
   "second_chance.dimension.minecraft.overworld": "the Overworld",
   "second_chance.dimension.minecraft.the_nether": "the Nether",
   "second_chance.dimension.minecraft.the_end": "the End"

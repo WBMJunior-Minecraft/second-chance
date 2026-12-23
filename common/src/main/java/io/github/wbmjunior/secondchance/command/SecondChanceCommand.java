@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * /secondchance list            your graves
- * /secondchance claim           open your grave within 4 blocks that has no block (or any unlocked one)
+ * /secondchance claim           open your grave that has no block, or a grave you may open within 4 blocks
  * /secondchance claim &lt;n&gt;       open your grave number n from /secondchance list (walk to it if it has a block)
  * /secondchance list &lt;player&gt;   (op) someone's graves
  * /secondchance open &lt;player&gt; [n]    (op) look into someone's grave from anywhere
@@ -73,22 +73,32 @@ public final class SecondChanceCommand {
         return graves.size();
     }
 
+    /**
+     * With no number: the player's own grave without a block (from anywhere), or any grave they may open that is
+     * within 4 blocks of where they stand, block or not. Their own graves come first, then the nearest.
+     */
     private static int claimNear(ServerPlayer player) {
         GraveRecord best = null;
+        boolean bestOwn = false;
+        double bestDist = Double.MAX_VALUE;
         for (GraveRecord r : GraveStore.of(player.level().getServer()).all()) {
-            if (r.placed) continue;
-            if (!r.owner.equals(player.getUUID()) && !r.dimension.equals(player.level().dimension())) continue;
-            // A grave without a block has nothing to walk to: its owner may claim it from anywhere.
             boolean own = r.owner.equals(player.getUUID());
-            if (!own && r.pos.distSqr(player.blockPosition()) > 16) continue;
+            double dist = r.dimension.equals(player.level().dimension()) ? r.pos.distSqr(player.blockPosition()) : Double.MAX_VALUE;
+            // A grave without a block has nothing to walk to: its owner may claim it from anywhere.
+            if (!(own && !r.placed) && dist > 16) continue;
             if (!GraveService.mayClaim(player, r)) continue;
-            if (best == null || r.owner.equals(player.getUUID()) && !best.owner.equals(player.getUUID())) best = r;
+            if (best == null || own && !bestOwn || own == bestOwn && dist < bestDist) {
+                best = r;
+                bestOwn = own;
+                bestDist = dist;
+            }
         }
         if (best == null) {
             player.sendSystemMessage(Component.translatable("second_chance.cmd.nothing_near").withStyle(ChatFormatting.RED));
             return 0;
         }
-        GraveService.openPreview(player, best, true);
+        // A grave with a block works like right-clicking it: the preview stays open while the player is near.
+        GraveService.openPreview(player, best, !best.placed);
         return 1;
     }
 
@@ -139,6 +149,10 @@ public final class SecondChanceCommand {
         GraveRecord r = pick(c, n);
         if (r == null) return 0;
         ServerPlayer owner = EntityArgument.getPlayer(c, "player");
+        if (!owner.isAlive()) {
+            c.getSource().sendFailure(Component.translatable("second_chance.cmd.dead", owner.getScoreboardName()));
+            return 0;
+        }
         int count = GraveService.restore(owner, r);
         c.getSource().sendSuccess(() -> Component.translatable("second_chance.cmd.restored", count, owner.getScoreboardName()), true);
         return count;

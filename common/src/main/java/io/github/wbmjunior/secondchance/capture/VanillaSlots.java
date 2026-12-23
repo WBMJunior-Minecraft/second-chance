@@ -40,6 +40,13 @@ final class VanillaSlots implements SlotProvider {
     }
 
     @Override
+    public ItemStack peek(ServerPlayer player, String key) {
+        int slot = index(key);
+        Inventory inv = player.getInventory();
+        return slot < 0 || slot >= inv.getContainerSize() ? ItemStack.EMPTY : inv.getItem(slot);
+    }
+
+    @Override
     public Component describe(SavedStack s) {
         int slot = index(s.slot());
         if (slot >= 0 && slot < 9) return Component.translatable("second_chance.slot.hotbar", slot + 1);

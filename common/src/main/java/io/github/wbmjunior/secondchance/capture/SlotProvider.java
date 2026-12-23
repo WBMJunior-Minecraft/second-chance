@@ -3,6 +3,7 @@ package io.github.wbmjunior.secondchance.capture;
 import io.github.wbmjunior.secondchance.grave.SavedStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
@@ -23,6 +24,11 @@ public interface SlotProvider {
     /** Keys of every (non-cosmetic) slot the player has right now, full or empty. Used by the tests. */
     default List<String> slotKeys(ServerPlayer player) {
         return List.of();
+    }
+
+    /** What the slot with this key holds right now, without changing it; empty if unknown. */
+    default ItemStack peek(ServerPlayer player, String key) {
+        return ItemStack.EMPTY;
     }
 
     /** Short name of the slot, for the preview. */

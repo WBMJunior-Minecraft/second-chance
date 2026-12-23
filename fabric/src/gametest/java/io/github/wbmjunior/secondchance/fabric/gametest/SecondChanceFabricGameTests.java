@@ -100,4 +100,49 @@ public class SecondChanceFabricGameTests {
     public void modSlotsRoundTrip(GameTestHelper helper) {
         SecondChanceGameTests.get("mod_slots_round_trip").run(helper);
     }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void lavaDeathPutsGraveOnDryLand(GameTestHelper helper) {
+        SecondChanceGameTests.get("lava_death_puts_grave_on_dry_land").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void deadPlayerGetsNothingFromTheGrave(GameTestHelper helper) {
+        SecondChanceGameTests.get("dead_player_gets_nothing_from_the_grave").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void craftingGridGoesToGrave(GameTestHelper helper) {
+        SecondChanceGameTests.get("crafting_grid_goes_to_grave").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void twoDeathsInOneSpotMakeTwoGraves(GameTestHelper helper) {
+        SecondChanceGameTests.get("two_deaths_in_one_spot_make_two_graves").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void errorDuringDeathKeepsItems(GameTestHelper helper) {
+        SecondChanceGameTests.get("error_during_death_keeps_items").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void slotErrorWhileTakingDoesNotCopy(GameTestHelper helper) {
+        SecondChanceGameTests.get("slot_error_while_taking_does_not_copy").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void slotErrorWhileClaimingDoesNotCopy(GameTestHelper helper) {
+        SecondChanceGameTests.get("slot_error_while_claiming_does_not_copy").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void graveChangesAreSaved(GameTestHelper helper) {
+        SecondChanceGameTests.get("grave_changes_are_saved").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void claimOpensGraveNearby(GameTestHelper helper) {
+        SecondChanceGameTests.get("claim_opens_grave_nearby").run(helper);
+    }
 }

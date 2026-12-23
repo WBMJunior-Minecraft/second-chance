@@ -65,8 +65,10 @@ final class CuriosSlots implements SlotProvider {
         if (stacks == null || !(Reflect.call(getSlots, stacks) instanceof Integer n)) return;
         for (int i = 0; i < n; i++) {
             if (Reflect.call(getStack, stacks, i) instanceof ItemStack s && !s.isEmpty()) {
-                out.add(new SavedStack(prefix + i, s.copy()));
+                ItemStack copy = s.copy();
                 Reflect.call(setStack, stacks, i, ItemStack.EMPTY);
+                // Only keep it if the slot really is empty now; otherwise it would be in the grave and in the slot.
+                if (Reflect.call(getStack, stacks, i) instanceof ItemStack now && now.isEmpty()) out.add(new SavedStack(prefix + i, copy));
             }
         }
     }
@@ -83,11 +85,12 @@ final class CuriosSlots implements SlotProvider {
         return keys;
     }
 
-    @Override
-    public boolean putBack(ServerPlayer player, SavedStack s) {
-        String rest = s.slot().substring("curios:".length());
+    /** The stack handler and index a key points at, or null. */
+    private Object[] locate(ServerPlayer player, String key) {
+        if (!key.startsWith("curios:")) return null;
+        String rest = key.substring("curios:".length());
         int hash = rest.lastIndexOf('#');
-        if (hash < 0) return false;
+        if (hash < 0) return null;
         String type = rest.substring(0, hash);
         String idx = rest.substring(hash + 1);
         boolean cosmetic = idx.startsWith("c");
@@ -95,15 +98,28 @@ final class CuriosSlots implements SlotProvider {
         try {
             i = Integer.parseInt(cosmetic ? idx.substring(1) : idx);
         } catch (NumberFormatException e) {
-            return false;
+            return null;
         }
         Object handler = curios(player).get(type);
-        if (handler == null) return false;
+        if (handler == null) return null;
         Object stacks = Reflect.call(cosmetic ? getCosmeticStacks : getStacks, handler);
-        if (stacks == null || !(Reflect.call(getSlots, stacks) instanceof Integer n) || i >= n) return false;
-        if (!(Reflect.call(getStack, stacks, i) instanceof ItemStack cur) || !cur.isEmpty()) return false;
-        Reflect.call(setStack, stacks, i, s.stack());
+        if (stacks == null || !(Reflect.call(getSlots, stacks) instanceof Integer n) || i < 0 || i >= n) return null;
+        return new Object[] {stacks, i};
+    }
+
+    @Override
+    public boolean putBack(ServerPlayer player, SavedStack s) {
+        Object[] at = locate(player, s.slot());
+        if (at == null) return false;
+        if (!(Reflect.call(getStack, at[0], at[1]) instanceof ItemStack cur) || !cur.isEmpty()) return false;
+        Reflect.call(setStack, at[0], at[1], s.stack());
         return true;
+    }
+
+    @Override
+    public ItemStack peek(ServerPlayer player, String key) {
+        Object[] at = locate(player, key);
+        return at != null && Reflect.call(getStack, at[0], at[1]) instanceof ItemStack cur ? cur : ItemStack.EMPTY;
     }
 
     @Override

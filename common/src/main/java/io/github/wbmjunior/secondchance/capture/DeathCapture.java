@@ -66,13 +66,7 @@ public final class DeathCapture {
         } finally {
             catching = null;
         }
-        for (SlotProvider provider : SlotProviders.all()) {
-            try {
-                provider.takeAll(player, pending.items);
-            } catch (RuntimeException | LinkageError e) {
-                SecondChance.LOG.warn("Could not read {} slots of {}", provider.id(), player.getScoreboardName(), e);
-            }
-        }
+        for (SlotProvider provider : SlotProviders.all()) SlotProviders.takeAllSafely(provider, player, pending.items);
         // Vanilla destroys Curse of Vanishing items on death; so do we.
         pending.items.removeIf(s -> EnchantmentHelper.has(s.stack(), EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP));
     }
@@ -111,16 +105,25 @@ public final class DeathCapture {
         }
     }
 
+    /**
+     * Runs after die() however it ended. Normally {@link #finish} already ran and this does nothing. If die() threw,
+     * the items are still pending: a player who is dead gets a grave (the death happened, only part of it failed),
+     * a player who is alive gets everything back.
+     */
+    public static void afterDie(ServerPlayer player) {
+        if (catching == player) catching = null;
+        Pending pending = PENDING.get(player.getUUID());
+        if (pending == null) return;
+        SecondChance.LOG.warn("The death of {} did not finish (another mod failed during it); keeping its items safe", player.getScoreboardName());
+        if (!player.isAlive()) pending.committed = true;
+        finish(player);
+    }
+
     /** Puts items back where they came from, or anywhere in the inventory, or drops them at the player's feet. */
     public static void giveBack(ServerPlayer player, List<SavedStack> items) {
         for (SavedStack s : items) {
             SlotProvider p = SlotProviders.of(s);
-            boolean back = false;
-            try {
-                back = p != null && p.putBack(player, s);
-            } catch (RuntimeException | LinkageError e) {
-                SecondChance.LOG.warn("Could not put an item back into {} slots", p.id(), e);
-            }
+            boolean back = p != null && SlotProviders.putBackSafely(p, player, s);
             if (!back) {
                 ItemStack rest = s.stack();
                 InventoryInsert.insert(player.getInventory(), rest);
