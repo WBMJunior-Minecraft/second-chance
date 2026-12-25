@@ -2,12 +2,14 @@ package io.github.wbmjunior.secondchance.grave;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import io.github.wbmjunior.secondchance.compat.GraveBlockBase;
@@ -25,6 +27,8 @@ import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+
+import java.util.function.BiConsumer;
 
 /** The grave: looks like the owner's head, can't be broken, pushed, burned or blown up. Right-click opens the preview. */
 public class GraveBlock extends GraveBlockBase {
@@ -76,6 +80,13 @@ public class GraveBlock extends GraveBlockBase {
         if (player instanceof ServerPlayer sp) GraveService.open(sp, pos);
         return InteractionResult.SUCCESS;
     }
+
+    /**
+     * An explosion lists the blocks it removes before it hurts anyone, without asking again. The grave of a player it
+     * killed appears in between, on a spot that was still empty when the list was made, so it has to say no here.
+     */
+    @Override
+    protected void onExplosionHit(BlockState state, ServerLevel level, BlockPos pos, Explosion explosion, BiConsumer<ItemStack, BlockPos> drops) {}
 
     @Override
     protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {

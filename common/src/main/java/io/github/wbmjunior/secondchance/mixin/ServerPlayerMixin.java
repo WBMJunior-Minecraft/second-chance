@@ -12,20 +12,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ServerPlayer.class)
 abstract class ServerPlayerMixin {
-    /**
-     * If anything throws inside die() (another mod's death handler, for example), the RETURN hook below never runs.
-     * This makes sure the items taken at the start still end up in a grave, or back with the player.
-     */
+    /** If anything throws inside die() (another mod's death handler, for example), the RETURN hook below never runs. */
     @WrapMethod(method = "die")
     private void secondChance$guard(DamageSource source, Operation<Void> original) {
         try {
             original.call(source);
-        } finally {
-            DeathCapture.afterDie((ServerPlayer) (Object) this);
+        } catch (Throwable t) {
+            DeathCapture.failed((ServerPlayer) (Object) this, source);
+            throw t;
         }
     }
 
-    @Inject(method = "die", at = @At("HEAD"))
+    /**
+     * The first thing vanilla does once the death stands: NeoForge asks other mods whether to cancel it before this,
+     * and Fabric before die() is even called.
+     */
+    @Inject(method = "die", at = @At(value = "INVOKE", ordinal = 0,
+            target = "Lnet/minecraft/world/level/gamerules/GameRules;get(Lnet/minecraft/world/level/gamerules/GameRule;)Ljava/lang/Object;"))
     private void secondChance$begin(DamageSource source, CallbackInfo ci) {
         DeathCapture.begin((ServerPlayer) (Object) this, source);
     }

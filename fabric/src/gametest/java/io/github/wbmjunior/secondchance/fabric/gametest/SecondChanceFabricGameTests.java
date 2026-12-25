@@ -1,11 +1,18 @@
 package io.github.wbmjunior.secondchance.fabric.gametest;
 
 import io.github.wbmjunior.secondchance.gametest.SecondChanceGameTests;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
 
 /** Fabric wrappers for the shared tests in SecondChanceGameTests: one method per test. */
 public class SecondChanceFabricGameTests {
+    static {
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) ->
+                !(entity instanceof ServerPlayer player && SecondChanceGameTests.reviver.test(player)));
+    }
+
     @GameTest(structure = "second_chance:empty", maxTicks = 40)
     public void deathMakesGrave(GameTestHelper helper) {
         SecondChanceGameTests.get("death_makes_grave").run(helper);
@@ -144,5 +151,55 @@ public class SecondChanceFabricGameTests {
     @GameTest(structure = "second_chance:empty", maxTicks = 40)
     public void claimOpensGraveNearby(GameTestHelper helper) {
         SecondChanceGameTests.get("claim_opens_grave_nearby").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 120)
+    public void explosionDeathKeepsTheGrave(GameTestHelper helper) {
+        SecondChanceGameTests.get("explosion_death_keeps_the_grave").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 80)
+    public void waterLeavesGravesAlone(GameTestHelper helper) {
+        SecondChanceGameTests.get("water_leaves_graves_alone").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void reviveItemsAreFound(GameTestHelper helper) {
+        SecondChanceGameTests.get("revive_items_are_found").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void errorDuringDeathKeepsExperience(GameTestHelper helper) {
+        SecondChanceGameTests.get("error_during_death_keeps_experience").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void dropsWhileTakingGoToTheGrave(GameTestHelper helper) {
+        SecondChanceGameTests.get("drops_while_taking_go_to_the_grave").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void graveInAGoneDimensionCanBeClaimed(GameTestHelper helper) {
+        SecondChanceGameTests.get("grave_in_a_gone_dimension_can_be_claimed").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 1200)
+    public void restoreRemovesAFarGrave(GameTestHelper helper) {
+        SecondChanceGameTests.get("restore_removes_a_far_grave").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void leavingSavesYourGraves(GameTestHelper helper) {
+        SecondChanceGameTests.get("leaving_saves_your_graves").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void oneBadGraveDoesNotLoseTheOthers(GameTestHelper helper) {
+        SecondChanceGameTests.get("one_bad_grave_does_not_lose_the_others").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void oddItemsAndNamesAreSaved(GameTestHelper helper) {
+        SecondChanceGameTests.get("odd_items_and_names_are_saved").run(helper);
     }
 }

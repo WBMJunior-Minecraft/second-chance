@@ -5,6 +5,7 @@ import io.github.wbmjunior.secondchance.grave.SavedStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.HashMap;
 import java.util.List;
@@ -16,7 +17,7 @@ import java.util.UUID;
  * can be told to fail the way a buggy mod might: by throwing after it already moved the item.
  */
 final class TestSlots implements SlotProvider {
-    enum Fail { NONE, TAKE, PUT_BACK }
+    enum Fail { NONE, TAKE, PUT_BACK, DROP }
 
     static final TestSlots INSTANCE = new TestSlots();
     static final String KEY = "sctest#0";
@@ -61,6 +62,8 @@ final class TestSlots implements SlotProvider {
         out.add(new SavedStack(KEY, s.copy()));
         // A mod that fails while emptying its slot: the item is still there.
         if (fail.get(player.getUUID()) == Fail.TAKE) throw new IllegalStateException("test: a slot mod failed while emptying its slot");
+        // A mod that throws something else on the ground as its slot empties.
+        if (fail.get(player.getUUID()) == Fail.DROP) io.github.wbmjunior.secondchance.compat.Mc.drop(player, new ItemStack(Items.GOLD_NUGGET), false);
         slot.remove(player.getUUID());
     }
 

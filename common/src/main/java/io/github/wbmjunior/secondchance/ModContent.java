@@ -22,6 +22,8 @@ public final class ModContent {
                 .instrument(NoteBlockInstrument.CUSTOM_HEAD)
                 .strength(-1.0F, 3600000.0F)
                 .noLootTable()
+                // Small blocks count as something water, lava and buckets may wash away; this one never is.
+                .forceSolidOn()
                 .pushReaction(Mc.IMMOVABLE)
                 .noOcclusion()));
         SecondChance.GRAVE = block;
