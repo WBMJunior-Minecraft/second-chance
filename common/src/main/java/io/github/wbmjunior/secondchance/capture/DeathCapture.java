@@ -26,11 +26,13 @@ import java.util.UUID;
 /**
  * Takes a dying player's items before anything else can, in three steps driven by a mixin on ServerPlayer.die:
  * <ol>
- * <li>{@link #begin} at the very start of die(): empties every slot (vanilla and mod slots) into a pending list.</li>
+ * <li>{@link #begin} early in die(), right after the point where another mod could still save the player: empties
+ * every slot (vanilla and mod slots) into a pending list. Not sooner, or a mod that looks for a revive charm in the
+ * player's slots would find them empty.</li>
  * <li>{@link #commit} just before vanilla drops death loot: the death is certain now. Experience is taken, and any
  * item that would still be spawned in the world during the drop step is caught instead.</li>
  * <li>{@link #finish} when die() returns: places the grave, or, if the death was cancelled before the drop step
- * (another mod revived the player), gives everything back.</li>
+ * (another mod stepped in late), gives everything back.</li>
  * </ol>
  */
 public final class DeathCapture {
@@ -57,24 +59,27 @@ public final class DeathCapture {
         if (level.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) return;
         Pending pending = new Pending(source);
         PENDING.put(player.getUUID(), pending);
+        catching = player;
         try {
             // Close any open screen first: the item on the cursor and the crafting grid go back or drop, and we catch them.
-            catching = player;
-            player.closeContainer();
-        } catch (RuntimeException e) {
-            SecondChance.LOG.warn("Closing {}'s screen on death failed", player.getScoreboardName(), e);
+            try {
+                player.closeContainer();
+            } catch (RuntimeException e) {
+                SecondChance.LOG.warn("Closing {}'s screen on death failed", player.getScoreboardName(), e);
+            }
+            // Still catching: a slot mod may throw other items on the ground as its slots empty.
+            for (SlotProvider provider : SlotProviders.all()) SlotProviders.takeAllSafely(provider, player, pending.items);
         } finally {
             catching = null;
         }
-        for (SlotProvider provider : SlotProviders.all()) SlotProviders.takeAllSafely(provider, player, pending.items);
-        // Vanilla destroys Curse of Vanishing items on death; so do we.
-        pending.items.removeIf(s -> EnchantmentHelper.has(s.stack(), EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP));
     }
 
     public static void commit(ServerPlayer player) {
         Pending pending = PENDING.get(player.getUUID());
         if (pending == null || pending.committed) return;
         pending.committed = true;
+        // Vanilla destroys Curse of Vanishing items on death; so do we.
+        pending.items.removeIf(s -> EnchantmentHelper.has(s.stack(), EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP));
         ServerLevel level = player.serverLevel();
         pending.xp = switch (Config.xp) {
             case VANILLA -> player.getExperienceReward(level, pending.source.getEntity());
@@ -106,16 +111,16 @@ public final class DeathCapture {
     }
 
     /**
-     * Runs after die() however it ended. Normally {@link #finish} already ran and this does nothing. If die() threw,
-     * the items are still pending: a player who is dead gets a grave (the death happened, only part of it failed),
-     * a player who is alive gets everything back.
+     * Runs when die() threw (another mod's death handler failed, for example), so {@link #finish} never did. A player
+     * who is dead gets a grave, also if it failed before the items were taken: the death happened, only part of it
+     * failed, and respawning would wipe what they carry. A player who is alive gets everything back.
      */
-    public static void afterDie(ServerPlayer player) {
-        if (catching == player) catching = null;
-        Pending pending = PENDING.get(player.getUUID());
-        if (pending == null) return;
+    public static void failed(ServerPlayer player, DamageSource source) {
         SecondChance.LOG.warn("The death of {} did not finish (another mod failed during it); keeping its items safe", player.getScoreboardName());
-        if (!player.isAlive()) pending.committed = true;
+        if (!player.isAlive()) {
+            begin(player, source);
+            commit(player);
+        }
         finish(player);
     }
 

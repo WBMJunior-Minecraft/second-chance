@@ -1,6 +1,5 @@
 package io.github.wbmjunior.secondchance.grave;
 
-import com.mojang.serialization.Codec;
 import com.mojang.serialization.DynamicOps;
 import io.github.wbmjunior.secondchance.SecondChance;
 import net.minecraft.core.BlockPos;
@@ -13,9 +12,11 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.File;
 import java.io.IOException;
@@ -24,9 +25,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -42,6 +46,10 @@ public final class GraveStore extends SavedData {
     private final Map<UUID, GraveRecord> graves = new LinkedHashMap<>();
     /** Saved graves this game could not read. They are kept as they are and written back, never thrown away. */
     private final List<Tag> unreadable = new ArrayList<>();
+    /** Every grave as the file has it now (or had it, for what changed since). */
+    private final Map<UUID, Tag> onDisk = new LinkedHashMap<>();
+    /** Graves whose items moved from or to a player since the last save, by player. */
+    private final Map<UUID, Set<UUID>> moved = new HashMap<>();
 
     public GraveStore() {}
 
@@ -56,6 +64,7 @@ public final class GraveStore extends SavedData {
             GraveRecord r = GraveRecord.CODEC.parse(ops, saved).result().orElseGet(() -> readWhatWeCan((CompoundTag) saved, ops));
             if (r != null) {
                 store.graves.put(r.id, r);
+                store.onDisk.put(r.id, saved);
             } else {
                 store.unreadable.add(saved);
                 SecondChance.LOG.error("A saved grave could not be read and is kept unread in the file: {}", saved);
@@ -79,27 +88,60 @@ public final class GraveStore extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         DynamicOps<Tag> ops = registries.createSerializationContext(NbtOps.INSTANCE);
-        ListTag list = new ListTag();
-        for (GraveRecord r : graves.values()) write(GraveRecord.CODEC, r, ops, list, "grave of " + r.ownerName);
-        list.addAll(unreadable);
-        tag.put(GRAVES, list);
+        onDisk.clear();
+        for (GraveRecord r : graves.values()) encode(r, ops);
+        moved.clear();
+        tag.put(GRAVES, list());
         return tag;
     }
 
-    private static <T> void write(Codec<T> codec, T value, DynamicOps<Tag> ops, ListTag list, String what) {
-        codec.encodeStart(ops, value)
-                .resultOrPartial(problem -> SecondChance.LOG.error("Part of the {} could not be saved: {}", what, problem))
-                .ifPresent(list::add);
+    private void encode(GraveRecord r, DynamicOps<Tag> ops) {
+        GraveRecord.CODEC.encodeStart(ops, r)
+                .resultOrPartial(problem -> SecondChance.LOG.error("Part of the grave of {} could not be saved: {}", r.ownerName, problem))
+                .ifPresent(tag -> onDisk.put(r.id, tag));
+    }
+
+    private ListTag list() {
+        ListTag list = new ListTag();
+        list.addAll(onDisk.values());
+        list.addAll(unreadable);
+        return list;
+    }
+
+    /**
+     * Called whenever the game writes a player's own file. It does that the moment they leave, minutes before the next
+     * save of the world, and a server that goes down hard in between would come back without their grave but with their
+     * empty inventory (or with both, after a claim). So the graves this player filled or emptied go to the file now.
+     * The other changed graves wait: their players still go back to their last save too.
+     */
+    public static void playerSaved(ServerPlayer player) {
+        MinecraftServer server = player.server;
+        GraveStore store = server.overworld().getDataStorage().get(TYPE, FILE);
+        Set<UUID> ids = store == null ? null : store.moved.remove(player.getUUID());
+        if (ids == null) return;
+        DynamicOps<Tag> ops = server.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        for (UUID id : ids) {
+            GraveRecord r = store.graves.get(id);
+            if (r == null) store.onDisk.remove(id);
+            else store.encode(r, ops);
+        }
+        CompoundTag tag = new CompoundTag();
+        tag.put(GRAVES, store.list());
+        store.write(server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(FILE + ".dat"), tag);
     }
 
     /** Like vanilla's, but through a temporary file: a crash in the middle of saving leaves the old file, not half a new one. */
     @Override
     public void save(File file, HolderLookup.Provider registries) {
         if (!isDirty()) return;
+        // If it fails it stays marked for saving, so the next save tries again.
+        if (write(file.toPath(), save(new CompoundTag(), registries))) setDirty(false);
+    }
+
+    private boolean write(Path target, CompoundTag data) {
         CompoundTag tag = new CompoundTag();
-        tag.put("data", save(new CompoundTag(), registries));
+        tag.put("data", data);
         NbtUtils.addCurrentDataVersion(tag);
-        Path target = file.toPath();
         Path temp = target.resolveSibling(target.getFileName() + ".tmp");
         try {
             Files.createDirectories(target.getParent());
@@ -109,10 +151,10 @@ public final class GraveStore extends SavedData {
             } catch (java.nio.file.AtomicMoveNotSupportedException e) {
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
             }
-            setDirty(false);
+            return true;
         } catch (IOException e) {
-            // Still marked for saving, so the next save tries again.
             SecondChance.LOG.error("Could not save the graves", e);
+            return false;
         }
     }
 
@@ -122,6 +164,13 @@ public final class GraveStore extends SavedData {
 
     public void add(GraveRecord r) {
         graves.put(r.id, r);
+        moved.computeIfAbsent(r.owner, u -> new HashSet<>()).add(r.id);
+        setDirty();
+    }
+
+    /** Items or experience of the grave are going to this player. */
+    public void changedWith(GraveRecord r, ServerPlayer player) {
+        moved.computeIfAbsent(player.getUUID(), u -> new HashSet<>()).add(r.id);
         setDirty();
     }
 
