@@ -66,7 +66,7 @@ public final class SecondChanceCommand {
             Component line = Component.translatable("second_chance.cmd.line", index, r.pos.getX(), r.pos.getY(), r.pos.getZ(),
                     r.dimension.location().toString(), r.itemCount(), r.xp,
                     lock > 0 ? Component.translatable("second_chance.cmd.locked", GraveService.formatTicks(lock)) : Component.empty(),
-                    r.placed ? Component.empty() : Component.translatable("second_chance.cmd.noblock"));
+                    GraveService.canVisit(source.getServer(), r) ? Component.empty() : Component.translatable("second_chance.cmd.noblock"));
             source.sendSuccess(() -> line, false);
         }
         return graves.size();
@@ -84,7 +84,7 @@ public final class SecondChanceCommand {
             boolean own = r.owner.equals(player.getUUID());
             double dist = r.dimension.equals(player.level().dimension()) ? r.pos.distSqr(player.blockPosition()) : Double.MAX_VALUE;
             // A grave without a block has nothing to walk to: its owner may claim it from anywhere.
-            if (!(own && !r.placed) && dist > 16) continue;
+            if (!(own && !GraveService.canVisit(player.server, r)) && dist > 16) continue;
             if (!GraveService.mayClaim(player, r)) continue;
             if (best == null || own && !bestOwn || own == bestOwn && dist < bestDist) {
                 best = r;
@@ -97,7 +97,7 @@ public final class SecondChanceCommand {
             return 0;
         }
         // A grave with a block works like right-clicking it: the preview stays open while the player is near.
-        GraveService.openPreview(player, best, !best.placed);
+        GraveService.openPreview(player, best, !GraveService.canVisit(player.server, best));
         return 1;
     }
 
@@ -112,7 +112,7 @@ public final class SecondChanceCommand {
             return 0;
         }
         GraveRecord r = graves.get(n - 1);
-        if (!r.placed) {
+        if (!GraveService.canVisit(player.server, r)) {
             GraveService.openPreview(player, r, true);
             return 1;
         }

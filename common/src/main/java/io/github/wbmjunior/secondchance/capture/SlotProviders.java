@@ -5,9 +5,11 @@ import io.github.wbmjunior.secondchance.SecondChance;
 import io.github.wbmjunior.secondchance.grave.SavedStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /** The slot providers in use. Mod providers are only built when their mod is loaded, and drop out if their API changed. */
 public final class SlotProviders {
@@ -57,6 +59,29 @@ public final class SlotProviders {
             SecondChance.LOG.warn("Could not empty {} slots of {}", p.id(), player.getScoreboardName(), e);
             List<SavedStack> added = out.subList(before, out.size());
             added.removeIf(s -> stillThere(p, player, s.slot()));
+        }
+    }
+
+    /** Copies what a mod's slots hold into {@code out}, by slot key, and leaves the slots alone. Vanilla's own are left out. */
+    static void peekAllSafely(SlotProvider p, ServerPlayer player, Map<String, ItemStack> out) {
+        if (p instanceof VanillaSlots) return;
+        try {
+            for (String key : p.slotKeys(player)) {
+                ItemStack s = p.peek(player, key);
+                if (!s.isEmpty()) out.put(key, s.copy());
+            }
+        } catch (RuntimeException | LinkageError e) {
+            SecondChance.LOG.warn("Could not look into {} slots of {}", p.id(), player.getScoreboardName(), e);
+        }
+    }
+
+    /** Whether the slot this stack came from holds the same thing. */
+    static boolean holds(ServerPlayer player, SavedStack s) {
+        SlotProvider p = of(s);
+        try {
+            return p != null && ItemStack.matches(p.peek(player, s.slot()), s.stack());
+        } catch (RuntimeException | LinkageError e) {
+            return false;
         }
     }
 

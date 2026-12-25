@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "io.github.wbmjunior.secondchance.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ServerPlayerMixin", "ServerLevelMixin"],
+  "mixins": ["ServerPlayerMixin", "PlayerListMixin", "ServerLevelMixin"],
   "client": ["client.GuiMixin"],
   "server": [],
   "injectors": { "defaultRequire": 1 }
