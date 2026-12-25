@@ -24,8 +24,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Takes a dying player's items before anything else can, in three steps driven by a mixin on ServerPlayer.die:
+ * Takes a dying player's items before anything else can, in these steps driven by a mixin on ServerPlayer.die:
  * <ol>
+ * <li>{@link #watch} as die() starts: remembers what the slots of other mods hold. On NeoForge a mod can empty its own
+ * slots onto the ground before the death is certain (Ohmega does), and those items are caught.</li>
  * <li>{@link #begin} early in die(), right after the point where another mod could still save the player: empties
  * every slot (vanilla and mod slots) into a pending list. Not sooner, or a mod that looks for a revive charm in the
  * player's slots would find them empty.</li>
@@ -47,17 +49,42 @@ public final class DeathCapture {
         }
     }
 
+    /** What a dying player's mod slots held, and which of that has been caught since. */
+    private record Watched(ServerPlayer player, Map<String, ItemStack> slots, List<SavedStack> caught) {}
+
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
     /** The player whose dropped items are being caught right now, or null. Server thread only. */
     private static ServerPlayer catching;
+    /** Set from the start of die() until the items are taken, or null. Server thread only. */
+    private static Watched watched;
 
     private DeathCapture() {}
 
+    public static void watch(ServerPlayer player) {
+        if (player.isSpectator() || PENDING.containsKey(player.getUUID())) return;
+        ServerLevel level = player.serverLevel();
+        if (level.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) return;
+        Map<String, ItemStack> slots = new HashMap<>();
+        for (SlotProvider provider : SlotProviders.all()) SlotProviders.peekAllSafely(provider, player, slots);
+        watched = slots.isEmpty() ? null : new Watched(player, slots, new ArrayList<>());
+    }
+
+    /** Ends the watch. Returns what was caught, without anything that is still in its slot too. */
+    private static List<SavedStack> endWatch(ServerPlayer player) {
+        Watched w = watched;
+        if (w == null || w.player != player) return List.of();
+        watched = null;
+        w.caught.removeIf(s -> SlotProviders.holds(player, s));
+        return w.caught;
+    }
+
     public static void begin(ServerPlayer player, DamageSource source) {
+        List<SavedStack> caught = endWatch(player);
         if (player.isSpectator() || PENDING.containsKey(player.getUUID())) return;
         ServerLevel level = player.serverLevel();
         if (level.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) return;
         Pending pending = new Pending(source);
+        pending.items.addAll(caught);
         PENDING.put(player.getUUID(), pending);
         catching = player;
         try {
@@ -97,7 +124,11 @@ public final class DeathCapture {
     public static void finish(ServerPlayer player) {
         if (catching == player) catching = null;
         Pending pending = PENDING.remove(player.getUUID());
-        if (pending == null) return;
+        if (pending == null) {
+            // Cancelled before the items were taken; what a mod already threw on the ground goes back.
+            giveBack(player, endWatch(player));
+            return;
+        }
         if (pending.committed) {
             try {
                 GraveService.create(player, pending.items, pending.xp);
@@ -139,6 +170,7 @@ public final class DeathCapture {
 
     /** Called for every entity added to a server level. Returns true when the entity was caught and must not be added. */
     public static boolean catchEntity(ServerLevel level, Entity entity) {
+        if (watched != null && catching == null && entity instanceof ItemEntity item && catchWatched(level, item.getItem())) return true;
         ServerPlayer player = catching;
         if (player == null || player.serverLevel() != level || !(entity instanceof ItemEntity item)) return false;
         Pending pending = PENDING.get(player.getUUID());
@@ -146,6 +178,17 @@ public final class DeathCapture {
         ItemStack stack = item.getItem();
         if (!stack.isEmpty()) pending.items.add(new SavedStack(SavedStack.LOOSE, stack.copy()));
         return true;
+    }
+
+    private static boolean catchWatched(ServerLevel level, ItemStack stack) {
+        if (watched.player.serverLevel() != level) return false;
+        for (Map.Entry<String, ItemStack> slot : watched.slots.entrySet()) {
+            if (!ItemStack.matches(slot.getValue(), stack)) continue;
+            watched.caught.add(new SavedStack(slot.getKey(), stack.copy()));
+            watched.slots.remove(slot.getKey());
+            return true;
+        }
+        return false;
     }
 
     /** For loaders that collect death drops in a list first (NeoForge): moves them into the grave. */

@@ -16,7 +16,7 @@ When you die, your things go into a grave instead of onto the ground. The grave 
 - **Look before you take.** Right-click the grave to see what is inside and where each item will go, then press **Take everything**. Items go back to the slots they came from, armor goes back on, and anything that no longer fits stays in the grave.
 - **Five-minute owner lock.** For five minutes only you can open your grave. After that, anyone can.
 - **Mod slots stay put.** Items in Curios, Trinkets, Accessories and Ohmega slots go into the grave and back into the same slots, instead of dropping on the ground.
-- **One grave, no duplicates.** Second Chance takes the items before other death-saving mods see them, so nothing is saved twice.
+- **One grave, no duplicates.** Second Chance takes the items as soon as a death is certain, before anything drops, so nothing is saved twice. If another mod's charm can still save you, it gets to do that first.
 - **Safe in odd places.** Graves avoid lava and water, stay right under you after a fall into the void (at the lowest block if there is nothing below), ignore explosions and survive restarts. If there is truly no room for a block, your items are still kept, and `/secondchance claim` gets them back.
 
 ## How to use it

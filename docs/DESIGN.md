@@ -64,7 +64,7 @@ Goal: exactly one copy of every item, and that copy is in our grave.
 - **We go first.** Our capture takes items out of their slots before vanilla's drop code and before any other mod's drop handling. A grave or corpse mod that runs later finds empty inventories and has nothing to save or copy.
 - **We catch the rest.** Anything another mod still spawns during the drop step comes into our grave (see the safety net).
 - **We say so.** On server start we check for known grave and corpse mods (Gravestone, You're in Grave Danger, Forgotten Graves, Corail Tombstone, Corpse, Wraith Waystones Graves and others). If one is installed we log a warning and tell ops when they join: "Second Chance takes items first, so <mod> will find empty inventories. Remove one of them to avoid surprises."
-- **Revives stay safe.** On NeoForge the two-step capture puts everything back if a mod cancels the death. On Fabric, Fabric API's `ALLOW_DEATH` (the hook revive mods use) runs before our capture.
+- **Revives stay safe.** On NeoForge the items are taken only after `LivingDeathEvent`, so a mod that looks for a charm in your slots finds it. Items a slot mod throws out during that event are caught and kept with their slot, and go back if the death is cancelled. On Fabric, Fabric API's `ALLOW_DEATH` (the hook revive mods use) runs before our capture.
 - **What we can't stop:** a mod that *copies* items at an earlier point without clearing them. That would duplicate with any grave mod. We note it in the README; we don't patch other mods.
 
 ### 3. The grave block

@@ -59,6 +59,7 @@ public final class SecondChanceGameTests {
             new Test("revive_items_are_found", 40, GraveTests::reviveItemsAreFound),
             new Test("error_during_death_keeps_experience", 40, GraveTests::errorDuringDeathKeepsExperience),
             new Test("drops_while_taking_go_to_the_grave", 40, GraveTests::dropsWhileTakingGoToTheGrave),
+            new Test("slot_mod_that_drops_early", 40, GraveTests::slotModThatDropsEarly),
             new Test("grave_in_a_gone_dimension_can_be_claimed", 40, GraveTests::graveInAGoneDimensionCanBeClaimed),
             new Test("restore_removes_a_far_grave", 1200, GraveTests::restoreRemovesAFarGrave),
             new Test("leaving_saves_your_graves", 40, GraveTests::leavingSavesYourGraves));

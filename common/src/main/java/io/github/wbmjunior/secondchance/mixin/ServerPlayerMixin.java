@@ -15,6 +15,7 @@ abstract class ServerPlayerMixin {
     /** If anything throws inside die() (another mod's death handler, for example), the RETURN hook below never runs. */
     @WrapMethod(method = "die")
     private void secondChance$guard(DamageSource source, Operation<Void> original) {
+        DeathCapture.watch((ServerPlayer) (Object) this);
         try {
             original.call(source);
         } catch (Throwable t) {

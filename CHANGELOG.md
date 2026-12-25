@@ -9,7 +9,7 @@ First release for Minecraft 1.21.1, on Fabric and NeoForge (21.1.60 or newer). I
 - Right-click the grave to see what's inside and where each item will go, then take everything back. Items return to the slots they came from, armor goes back on, and what doesn't fit stays in the grave.
 - Curios, Trinkets, Accessories and Ohmega slots are kept and restored too.
 - Graves stay locked to their owner for 5 minutes.
-- Second Chance takes the items before other death-saving mods, so nothing is saved twice.
+- Second Chance takes the items as soon as a death is certain, before anything drops, so nothing is saved twice. Charms from other mods that save you still work.
 - Graves avoid lava and water, survive explosions and restarts, and a fall into the void leaves the grave right under where you fell.
 - `/secondchance list` and `/secondchance claim [number]`, plus operator commands to open or restore anyone's grave.
 - Settings in `config/second-chance.properties`.

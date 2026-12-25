@@ -77,6 +77,11 @@ final class TestSlots implements SlotProvider {
     }
 
     @Override
+    public List<String> slotKeys(ServerPlayer player) {
+        return List.of(KEY);
+    }
+
+    @Override
     public ItemStack peek(ServerPlayer player, String key) {
         return KEY.equals(key) ? held(player) : ItemStack.EMPTY;
     }
