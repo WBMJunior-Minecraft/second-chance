@@ -179,6 +179,11 @@ public class SecondChanceFabricGameTests {
     }
 
     @GameTest(structure = "second_chance:empty", maxTicks = 40)
+    public void slotModThatDropsEarly(GameTestHelper helper) {
+        SecondChanceGameTests.get("slot_mod_that_drops_early").run(helper);
+    }
+
+    @GameTest(structure = "second_chance:empty", maxTicks = 40)
     public void graveInAGoneDimensionCanBeClaimed(GameTestHelper helper) {
         SecondChanceGameTests.get("grave_in_a_gone_dimension_can_be_claimed").run(helper);
     }

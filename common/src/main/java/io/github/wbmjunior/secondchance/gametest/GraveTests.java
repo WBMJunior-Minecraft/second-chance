@@ -740,6 +740,42 @@ final class GraveTests {
         h.succeed();
     }
 
+    /** On NeoForge a slot mod can throw its items on the ground before the death is certain, as Ohmega does. */
+    static void slotModThatDropsEarly(GameTestHelper h) {
+        if (!SecondChance.isModLoaded("neoforge")) { // Fabric asks before die() starts, so there is nothing in between.
+            h.succeed();
+            return;
+        }
+        io.github.wbmjunior.secondchance.capture.SlotProviders.addForTests(TestSlots.INSTANCE);
+        ServerPlayer p = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL);
+        boolean[] save = {true};
+        SecondChanceGameTests.reviver = dying -> {
+            if (dying != p) return false;
+            ItemStack out = TestSlots.INSTANCE.held(p);
+            TestSlots.INSTANCE.forget(p);
+            io.github.wbmjunior.secondchance.compat.Mc.drop(p, out, false);
+            if (save[0]) p.setHealth(4);
+            return save[0];
+        };
+        try {
+            TestSlots.INSTANCE.set(p, new ItemStack(Items.EMERALD, 5), TestSlots.Fail.NONE);
+            h.kill(p);
+            check(h, p.isAlive() && TestSlots.INSTANCE.held(p).getCount() == 5, "the item did not go back to its slot when the death was cancelled");
+            check(h, looseItems(h).isEmpty(), "the item is on the ground after a cancelled death");
+            save[0] = false;
+            p.setHealth(0); // Hurting them a second time within half a second does nothing.
+            p.die(h.getLevel().damageSources().genericKill());
+        } finally {
+            SecondChanceGameTests.reviver = dying -> false;
+        }
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.items.size() == 1 && r.items.get(0).slot().equals(TestSlots.KEY) && r.itemCount() == 5, "the grave holds " + r.items);
+        check(h, looseItems(h).isEmpty(), "the slot mod's item is on the ground");
+        TestSlots.INSTANCE.forget(p);
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
     /** A grave in a dimension that is gone (its mod was removed, or it was a temporary one) can't be walked to, so it opens from anywhere. */
     static void graveInAGoneDimensionCanBeClaimed(GameTestHelper h) {
         ServerPlayer p = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL);
@@ -772,7 +808,10 @@ final class GraveTests {
         h.kill(p);
         GraveRecord r = onlyGrave(h, p);
         check(h, r.placed && level.getBlockState(r.pos).is(SecondChance.GRAVE), "no far grave was placed");
-        ServerPlayer back = level.getServer().getPlayerList().respawn(p, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        // Leaves and joins again: NeoForge's server doesn't get through a tick with a respawned test player.
+        level.getServer().getPlayerList().remove(p);
+        ServerPlayer back = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL, false, "test-mock-player", p.getUUID());
+        back.setHealth(20);
         h.onEachTick(() -> {
             if (level.isLoaded(r.pos) || GraveStore.of(level.getServer()).get(r.id) == null) return;
             GraveService.restore(back, r);
