@@ -56,10 +56,18 @@ final class GraveTests {
 
     /** With {@code failDuringDrops}, the player's drop step throws, the way another mod's bug inside the death would. */
     private static ServerPlayer player(GameTestHelper h, BlockPos rel, net.minecraft.world.level.GameType mode, boolean failDuringDrops) {
+        return player(h, rel, mode, failDuringDrops, "test-mock-player");
+    }
+
+    private static ServerPlayer player(GameTestHelper h, BlockPos rel, net.minecraft.world.level.GameType mode, boolean failDuringDrops, String name) {
+        return player(h, rel, mode, failDuringDrops, name, java.util.UUID.randomUUID());
+    }
+
+    private static ServerPlayer player(GameTestHelper h, BlockPos rel, net.minecraft.world.level.GameType mode, boolean failDuringDrops, String name, java.util.UUID id) {
         // Same as GameTestHelper.makeMockServerPlayerInLevel, but lets the loader set up the connection first:
         // mods like Curios send their own packets as a player joins, and NeoForge refuses them on a bare mock connection.
         net.minecraft.server.network.CommonListenerCookie cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(
-                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "test-mock-player"), false);
+                new com.mojang.authlib.GameProfile(id, name), false);
         ServerPlayer p = new ServerPlayer(h.getLevel().getServer(), h.getLevel(), cookie.gameProfile(), cookie.clientInformation()) {
             @Override
             public net.minecraft.world.level.GameType gameMode() {
@@ -636,6 +644,235 @@ final class GraveTests {
         h.succeed();
     }
 
+    /**
+     * Killed by a blast: the game picks the blocks the blast removes before it hurts anyone, so the grave placed in
+     * the middle of it must refuse to go.
+     */
+    static void explosionDeathKeepsTheGrave(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL);
+        p.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 5));
+        p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        // A player who just joined can't be hurt for three seconds.
+        h.runAfterDelay(70, () -> {
+            h.getLevel().explode(null, p.getX(), p.getY() + 0.5, p.getZ(), 6.0F, Level.ExplosionInteraction.TNT);
+            check(h, p.isDeadOrDying(), "the test player survived the blast");
+            GraveRecord r = onlyGrave(h, p);
+            check(h, r.placed && h.getLevel().getBlockState(r.pos).is(SecondChance.GRAVE), "the blast that killed the player removed the grave");
+            check(h, r.itemCount() == 5, "the grave holds " + r.itemCount() + " items, expected 5");
+            cleanUp(h, List.of(p));
+            h.succeed();
+        });
+    }
+
+    /** Drowning, or dying beside a stream: water that flows into the grave's block must not wash it away. */
+    static void waterLeavesGravesAlone(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        p.getInventory().setItem(0, new ItemStack(Items.SPONGE));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        h.getLevel().setBlock(r.pos.east(), Blocks.WATER.defaultBlockState(), 3);
+        h.getLevel().setBlock(r.pos.above(), Blocks.WATER.defaultBlockState(), 3);
+        h.runAfterDelay(30, () -> {
+            boolean there = h.getLevel().getBlockState(r.pos).is(SecondChance.GRAVE);
+            h.getLevel().removeBlock(r.pos.east(), false);
+            h.getLevel().removeBlock(r.pos.above(), false);
+            check(h, there && r.placed, "water washed the grave away");
+            cleanUp(h, List.of(p));
+            h.succeed();
+        });
+    }
+
+    /**
+     * Another mod saves a dying player because of something they carry (a revive charm). It has to find the item, and
+     * the player must keep everything, Curse of Vanishing or not: nobody died.
+     */
+    static void reviveItemsAreFound(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL);
+        ItemStack cursed = new ItemStack(Items.GOLDEN_SWORD);
+        cursed.enchant(h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.VANISHING_CURSE), 1);
+        p.getInventory().setItem(3, new ItemStack(Items.NETHER_STAR));
+        p.getInventory().setItem(4, cursed);
+        SecondChanceGameTests.reviver = dying -> {
+            if (dying != p || dying.getInventory().countItem(Items.NETHER_STAR) == 0) return false;
+            dying.setHealth(4);
+            return true;
+        };
+        try {
+            h.kill(p);
+        } finally {
+            SecondChanceGameTests.reviver = dying -> false;
+        }
+        check(h, p.isAlive(), "the revive charm was not found, so the player died");
+        check(h, p.getInventory().getItem(3).is(Items.NETHER_STAR), "the charm left its slot");
+        check(h, p.getInventory().getItem(4).is(Items.GOLDEN_SWORD), "the cursed sword vanished although nobody died");
+        check(h, GraveStore.of(h.getLevel().getServer()).ofOwner(p.getUUID()).isEmpty(), "a grave was made for a cancelled death");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /** A death another mod fails in the middle of keeps the experience too, not only the items. */
+    static void errorDuringDeathKeepsExperience(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND, defaultMode(), true);
+        p.getInventory().setItem(0, new ItemStack(Items.DIAMOND));
+        p.giveExperienceLevels(10);
+        try {
+            h.kill(p);
+        } catch (RuntimeException expected) {
+            // The test player's drop step fails on purpose.
+        }
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.xp == 70, "the grave holds " + r.xp + " experience, expected 70");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /** Whatever a slot mod throws on the ground while its slots are being emptied belongs in the grave as well. */
+    static void dropsWhileTakingGoToTheGrave(GameTestHelper h) {
+        io.github.wbmjunior.secondchance.capture.SlotProviders.addForTests(TestSlots.INSTANCE);
+        ServerPlayer p = player(h, STAND);
+        TestSlots.INSTANCE.set(p, new ItemStack(Items.EMERALD), TestSlots.Fail.DROP);
+        h.kill(p);
+        TestSlots.INSTANCE.forget(p);
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.itemCount() == 2, "the grave holds " + r.itemCount() + " items, expected the emerald and the gold nugget: " + r.items);
+        check(h, looseItems(h).isEmpty(), "a slot mod's item was left on the ground");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /** On NeoForge a slot mod can throw its items on the ground before the death is certain, as Ohmega does. */
+    static void slotModThatDropsEarly(GameTestHelper h) {
+        if (!SecondChance.isModLoaded("neoforge")) { // Fabric asks before die() starts, so there is nothing in between.
+            h.succeed();
+            return;
+        }
+        io.github.wbmjunior.secondchance.capture.SlotProviders.addForTests(TestSlots.INSTANCE);
+        ServerPlayer p = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL);
+        boolean[] save = {true};
+        SecondChanceGameTests.reviver = dying -> {
+            if (dying != p) return false;
+            ItemStack out = TestSlots.INSTANCE.held(p);
+            TestSlots.INSTANCE.forget(p);
+            io.github.wbmjunior.secondchance.compat.Mc.drop(p, out, false);
+            if (save[0]) p.setHealth(4);
+            return save[0];
+        };
+        try {
+            TestSlots.INSTANCE.set(p, new ItemStack(Items.EMERALD, 5), TestSlots.Fail.NONE);
+            h.kill(p);
+            check(h, p.isAlive() && TestSlots.INSTANCE.held(p).getCount() == 5, "the item did not go back to its slot when the death was cancelled");
+            check(h, looseItems(h).isEmpty(), "the item is on the ground after a cancelled death");
+            save[0] = false;
+            p.setHealth(0); // Hurting them a second time within half a second does nothing.
+            p.die(h.getLevel().damageSources().genericKill());
+        } finally {
+            SecondChanceGameTests.reviver = dying -> false;
+        }
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.items.size() == 1 && r.items.get(0).slot().equals(TestSlots.KEY) && r.itemCount() == 5, "the grave holds " + r.items);
+        check(h, looseItems(h).isEmpty(), "the slot mod's item is on the ground");
+        TestSlots.INSTANCE.forget(p);
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /** A grave in a dimension that is gone (its mod was removed, or it was a temporary one) can't be walked to, so it opens from anywhere. */
+    static void graveInAGoneDimensionCanBeClaimed(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL);
+        GraveStore store = GraveStore.of(h.getLevel().getServer());
+        List<SavedStack> items = new java.util.ArrayList<>(List.of(new SavedStack("inv#2", new ItemStack(Items.BEACON))));
+        GraveRecord r = new GraveRecord(java.util.UUID.randomUUID(), p.getUUID(), "test", null,
+                net.minecraft.resources.ResourceKey.create(Registries.DIMENSION, SecondChance.id("gone")), new BlockPos(5000, 70, 5000), 0,
+                GraveService.now(h.getLevel().getServer()), 0, items, 0, true);
+        store.add(r);
+        io.github.wbmjunior.secondchance.command.SecondChanceCommand.claimNumber(p, 1);
+        check(h, p.containerMenu instanceof GraveMenu, "the grave in a dimension that is gone did not open");
+        p.containerMenu.clicked(GraveMenu.CLAIM, 0, ContainerInput.PICKUP, p);
+        check(h, p.getInventory().getItem(2).is(Items.BEACON) && store.get(r.id) == null, "the beacon did not come back");
+        store.add(r);
+        r.items.add(new SavedStack("inv#3", new ItemStack(Items.BREAD)));
+        h.getLevel().getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack(), "secondchance claim");
+        check(h, p.containerMenu instanceof GraveMenu, "/secondchance claim did not open the grave in a dimension that is gone");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /** An operator gives a grave back while nobody is near it: the head must not stay behind. */
+    static void restoreRemovesAFarGrave(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer p = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL);
+        BlockPos far = new BlockPos(6000 + 16 * (int) (level.getGameTime() % 1000), 100, 6000);
+        level.getChunk(far);
+        p.getInventory().setItem(0, new ItemStack(Items.COMPASS));
+        p.snapTo(far.getX() + 0.5, far.getY(), far.getZ() + 0.5);
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        check(h, r.placed && level.getBlockState(r.pos).is(SecondChance.GRAVE), "no far grave was placed");
+        // Leaves and joins again: NeoForge's server doesn't get through a tick with a respawned test player.
+        level.getServer().getPlayerList().remove(p);
+        ServerPlayer back = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL, false, "test-mock-player", p.getUUID());
+        back.setHealth(20);
+        h.onEachTick(() -> {
+            if (level.isLoaded(r.pos) || GraveStore.of(level.getServer()).get(r.id) == null) return;
+            GraveService.restore(back, r);
+            check(h, back.getInventory().getItem(0).is(Items.COMPASS), "the compass did not come back");
+            check(h, !level.getBlockState(r.pos).is(SecondChance.GRAVE), "an empty head stayed behind");
+            cleanUp(h, List.of(back));
+            h.succeed();
+        });
+    }
+
+    /**
+     * The game writes a player's own file when they leave, long before the next save of the world. A server that then
+     * goes down hard must come back with the grave, or the items would be in neither place. Players who are still
+     * there go back to their last save, so their graves must too.
+     */
+    static void leavingSavesYourGraves(GameTestHelper h) {
+        net.minecraft.server.MinecraftServer server = h.getLevel().getServer();
+        ServerPlayer leaver = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL, false, "leaver");
+        ServerPlayer stayer = player(h, STAND.offset(2, 0, 0), net.minecraft.world.level.GameType.SURVIVAL, false, "stayer");
+        stayer.getInventory().setItem(0, new ItemStack(Items.GOLD_INGOT, 3));
+        h.kill(stayer);
+        GraveRecord claimed = onlyGrave(h, stayer);
+        server.getDataStorage().saveAndJoin();
+        stayer = server.getPlayerList().respawn(stayer, false, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        GraveService.claim(stayer, claimed);
+        leaver.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 7));
+        h.kill(leaver);
+        GraveRecord r = onlyGrave(h, leaver);
+        java.util.UUID id = leaver.getUUID();
+        server.getPlayerList().remove(leaver);
+        GraveStore onDisk = readFile(server);
+        check(h, onDisk.get(r.id) != null && onDisk.get(r.id).itemCount() == 7, "the grave of a player who left is not in the file");
+        check(h, onDisk.get(claimed.id) != null, "the file already says a grave was claimed whose items its owner's own file does not have yet");
+        leaver = player(h, STAND, net.minecraft.world.level.GameType.SURVIVAL, false, "leaver", id);
+        check(h, leaver.getInventory().isEmpty(), "the player came back with items that are in the grave too");
+        leaver.setHealth(20); // They left on the death screen, and come back to it.
+        GraveService.claim(leaver, r);
+        server.getPlayerList().remove(leaver);
+        check(h, readFile(server).get(r.id) == null, "a grave claimed by a player who left is still in the file");
+        server.getDataStorage().saveAndJoin();
+        check(h, readFile(server).get(claimed.id) == null, "the next full save did not write the other player's claim");
+        cleanUp(h, List.of(stayer));
+        h.succeed();
+    }
+
+    private static GraveStore readFile(net.minecraft.server.MinecraftServer server) {
+        java.nio.file.Path file = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.DATA).resolve("second_chance/graves.dat");
+        try {
+            Thread.sleep(500); // The game writes the file in the background.
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+        if (!java.nio.file.Files.exists(file)) return new GraveStore();
+        try {
+            net.minecraft.nbt.CompoundTag tag = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+            return GraveStore.TYPE.codec().parse(server.registryAccess().createSerializationContext(NbtOps.INSTANCE), tag.get("data")).getOrThrow();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     /** The head shows "Grave of <name>" above it, and the name reaches the client in the block's update data. */
     static void graveShowsOwnerName(GameTestHelper h) {
         ServerPlayer p = player(h, STAND);
@@ -681,6 +918,64 @@ final class GraveTests {
             check(h, ItemStack.matches(loaded.items.get(i).stack(), r.items.get(i).stack()), "item changed: " + loaded.items.get(i).stack());
         }
         cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /**
+     * Every grave is read by itself. A grave with an item from a removed mod keeps its other items, one that makes no
+     * sense at all stays in the file untouched, and neither takes the good graves with it.
+     */
+    static void oneBadGraveDoesNotLoseTheOthers(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND);
+        p.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 2));
+        p.getInventory().setItem(1, new ItemStack(Items.BREAD, 3));
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        RegistryOps<Tag> ops = h.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        net.minecraft.nbt.CompoundTag good = (net.minecraft.nbt.CompoundTag) GraveRecord.CODEC.encodeStart(ops, r).getOrThrow();
+        java.util.UUID other = java.util.UUID.randomUUID();
+        net.minecraft.nbt.CompoundTag removedMod = good.copy();
+        removedMod.store("id", net.minecraft.core.UUIDUtil.CODEC, other);
+        removedMod.getListOrEmpty("items").getCompoundOrEmpty(0).getCompoundOrEmpty("item").putString("id", "removedmod:gem");
+        net.minecraft.nbt.CompoundTag nonsense = new net.minecraft.nbt.CompoundTag();
+        nonsense.putString("from", "a newer version");
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        list.add(removedMod);
+        list.add(nonsense);
+        list.add(good);
+        GraveStore loaded = GraveStore.TYPE.codec().parse(ops, list).resultOrPartial(problem -> {}).orElseGet(GraveStore::new);
+        check(h, loaded.all().size() == 2, "read " + loaded.all().size() + " graves, expected 2");
+        check(h, loaded.get(r.id) != null && loaded.get(r.id).itemCount() == 5, "the good grave lost items");
+        check(h, loaded.get(other).itemCount() == 3, "the grave with a removed mod's item should still hold the bread");
+        net.minecraft.nbt.ListTag again = (net.minecraft.nbt.ListTag) GraveStore.TYPE.codec().encodeStart(ops, loaded).getOrThrow();
+        check(h, again.size() == 3 && again.contains(nonsense), "the unreadable grave was thrown away");
+        cleanUp(h, List.of(p));
+        h.succeed();
+    }
+
+    /**
+     * A stack bigger than the game can save, or a player name longer than it allows, must not stop a grave from being
+     * saved. The game stops the whole save when one thing in it fails.
+     */
+    static void oddItemsAndNamesAreSaved(GameTestHelper h) {
+        ServerPlayer p = player(h, STAND, defaultMode(), false, "a-name-longer-than-sixteen");
+        ItemStack pile = new ItemStack(Items.COBBLESTONE, 64);
+        pile.setCount(250);
+        p.getInventory().setItem(4, pile);
+        h.kill(p);
+        GraveRecord r = onlyGrave(h, p);
+        GraveStore mine = new GraveStore();
+        mine.add(r);
+        RegistryOps<Tag> ops = h.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        try {
+            var saved = GraveStore.TYPE.codec().encodeStart(ops, mine);
+            check(h, saved.isSuccess(), "the graves can't be saved: " + saved.error().map(e -> e.message()).orElse(""));
+            GraveRecord loaded = GraveStore.TYPE.codec().parse(ops, saved.getOrThrow()).getOrThrow().get(r.id);
+            check(h, loaded != null, "the grave could not be saved and read again");
+            check(h, loaded.itemCount() == 250, "250 cobblestone went in, " + loaded.itemCount() + " came back from the file");
+        } finally {
+            cleanUp(h, List.of(p));
+        }
         h.succeed();
     }
 

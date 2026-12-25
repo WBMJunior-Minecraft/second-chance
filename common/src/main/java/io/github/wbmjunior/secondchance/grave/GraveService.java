@@ -50,7 +50,7 @@ public final class GraveService {
         long now = now(server);
         GraveRecord r = new GraveRecord(UUID.randomUUID(), player.getUUID(), player.getGameProfile().name(),
                 ResolvableProfile.createResolved(player.getGameProfile()), level.dimension(), pos != null ? pos : start,
-                rotation, now, now + Config.ownerLockSeconds * 20L, new ArrayList<>(items), xp, false);
+                rotation, now, now + Config.ownerLockSeconds * 20L, SavedStack.savable(items), xp, false);
         if (pos != null) r.placed = placeBlock(level, r);
         GraveStore.of(server).add(r);
         TELL_ON_RESPAWN.add(player.getUUID());
@@ -87,7 +87,7 @@ public final class GraveService {
         if (mine.isEmpty()) return;
         GraveRecord r = mine.getFirst();
         Component where = Component.literal(r.pos.getX() + " " + r.pos.getY() + " " + r.pos.getZ()).withStyle(ChatFormatting.YELLOW);
-        Component msg = r.placed
+        Component msg = canVisit(player.level().getServer(), r)
                 ? Component.translatable("second_chance.respawn.grave", where, dimensionName(r))
                 : Component.translatable("second_chance.respawn.virtual", where, dimensionName(r));
         player.sendSystemMessage(msg);
@@ -101,6 +101,14 @@ public final class GraveService {
 
     public static boolean isOp(ServerPlayer player) {
         return player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+    }
+
+    /**
+     * Whether there is a grave block to walk to. Not when it never found room or was removed, and not when its whole
+     * dimension is gone (its mod was removed, or it was a temporary one). Without one the owner may claim from anywhere.
+     */
+    public static boolean canVisit(MinecraftServer server, GraveRecord r) {
+        return r.placed && server.getLevel(r.dimension) != null;
     }
 
     public static long lockTicksLeft(MinecraftServer server, GraveRecord r) {
@@ -205,6 +213,7 @@ public final class GraveService {
         MinecraftServer server = player.level().getServer();
         GraveStore store = GraveStore.of(server);
         if (store.get(r.id) != r || !mayClaim(player, r) || !player.isAlive()) return 0;
+        store.changedWith(r, player);
         List<SavedStack> left = new ArrayList<>();
         int taken = 0;
         // First everything that has a slot to go back to, so free space doesn't get used up by loose items first.
@@ -240,7 +249,6 @@ public final class GraveService {
             }
             player.sendSystemMessage(Component.translatable("second_chance.claimed").withStyle(ChatFormatting.GREEN));
         } else {
-            store.changed();
             player.sendSystemMessage(Component.translatable("second_chance.claimed_some", r.itemCount()).withStyle(ChatFormatting.GOLD));
         }
         player.level().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_GENERIC.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
@@ -256,12 +264,14 @@ public final class GraveService {
         MinecraftServer server = target.level().getServer();
         GraveStore store = GraveStore.of(server);
         if (store.get(r.id) != r || !target.isAlive()) return 0;
+        store.changedWith(r, target);
         int count = r.itemCount();
         io.github.wbmjunior.secondchance.capture.DeathCapture.giveBack(target, r.items);
         if (r.xp > 0) target.giveExperiencePoints(r.xp);
         store.remove(r.id);
         ServerLevel level = server.getLevel(r.dimension);
-        if (r.placed && level != null && level.isLoaded(r.pos) && level.getBlockState(r.pos).is(SecondChance.GRAVE)) {
+        // Loads the chunk if it has to; otherwise an empty head would wait there for the next visitor.
+        if (r.placed && level != null && level.getBlockState(r.pos).is(SecondChance.GRAVE)) {
             r.placed = false;
             level.removeBlock(r.pos, false);
         }

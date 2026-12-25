@@ -25,7 +25,8 @@ public final class GraveRecord {
             UUIDUtil.CODEC.fieldOf("id").forGetter(r -> r.id),
             UUIDUtil.CODEC.fieldOf("owner").forGetter(r -> r.owner),
             Codec.STRING.fieldOf("owner_name").forGetter(r -> r.ownerName),
-            ResolvableProfile.CODEC.optionalFieldOf("profile").forGetter(r -> Optional.ofNullable(r.profile)),
+            // Left out when it can't be saved (a name longer than vanilla allows, on some offline servers); a head without a skin is no reason to lose a grave.
+            ResolvableProfile.CODEC.optionalFieldOf("profile").forGetter(r -> Optional.ofNullable(r.profile).filter(GraveRecord::savable)),
             ResourceKey.codec(Registries.DIMENSION).fieldOf("dimension").forGetter(r -> r.dimension),
             BlockPos.CODEC.fieldOf("pos").forGetter(r -> r.pos),
             Codec.INT.optionalFieldOf("rotation", 0).forGetter(r -> r.rotation),
@@ -64,6 +65,10 @@ public final class GraveRecord {
         this.items = items;
         this.xp = xp;
         this.placed = placed;
+    }
+
+    static boolean savable(ResolvableProfile profile) {
+        return ResolvableProfile.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, profile).isSuccess();
     }
 
     public boolean isEmpty() {

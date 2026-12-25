@@ -48,7 +48,8 @@ public class GraveBlockEntity extends GraveBlockEntityBase {
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.storeNullable("grave", UUIDUtil.CODEC, graveId);
-        output.storeNullable("profile", ResolvableProfile.CODEC, owner);
+        // An unusual name (longer than vanilla allows, on some offline servers) can't be saved; the grave itself still can.
+        if (owner != null && GraveRecord.savable(owner)) output.store("profile", ResolvableProfile.CODEC, owner);
     }
 
     @Override

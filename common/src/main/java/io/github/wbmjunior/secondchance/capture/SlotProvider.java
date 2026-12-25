@@ -21,7 +21,7 @@ public interface SlotProvider {
     /** Puts the stack back in the slot it came from, if that slot exists and is empty. Returns true if it went in. */
     boolean putBack(ServerPlayer player, SavedStack stack);
 
-    /** Keys of every (non-cosmetic) slot the player has right now, full or empty. Used by the tests. */
+    /** Keys of every (non-cosmetic) slot the player has right now, full or empty. */
     default List<String> slotKeys(ServerPlayer player) {
         return List.of();
     }

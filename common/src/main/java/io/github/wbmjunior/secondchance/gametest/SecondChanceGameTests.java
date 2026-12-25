@@ -12,6 +12,9 @@ public final class SecondChanceGameTests {
     /** Loaders can set up a mock player's connection before it joins (NeoForge: mark every mod channel as open). */
     public static java.util.function.Consumer<net.minecraft.network.Connection> mockConnectionSetup = c -> {};
 
+    /** Stands in for another mod that can save a dying player. Each loader asks it where such mods hook in; true cancels the death. */
+    public static java.util.function.Predicate<net.minecraft.server.level.ServerPlayer> reviver = player -> false;
+
     /** 9x6x9 area with a smooth stone floor at y=0. */
     public static final Identifier STRUCTURE = SecondChance.id("empty");
 
@@ -48,7 +51,18 @@ public final class SecondChanceGameTests {
             new Test("slot_error_while_taking_does_not_copy", 40, GraveTests::slotErrorWhileTakingDoesNotCopy),
             new Test("slot_error_while_claiming_does_not_copy", 40, GraveTests::slotErrorWhileClaimingDoesNotCopy),
             new Test("grave_changes_are_saved", 40, GraveTests::graveChangesAreSaved),
-            new Test("claim_opens_grave_nearby", 40, GraveTests::claimOpensGraveNearby));
+            new Test("claim_opens_grave_nearby", 40, GraveTests::claimOpensGraveNearby),
+            new Test("one_bad_grave_does_not_lose_the_others", 40, GraveTests::oneBadGraveDoesNotLoseTheOthers),
+            new Test("odd_items_and_names_are_saved", 40, GraveTests::oddItemsAndNamesAreSaved),
+            new Test("explosion_death_keeps_the_grave", 120, GraveTests::explosionDeathKeepsTheGrave),
+            new Test("water_leaves_graves_alone", 80, GraveTests::waterLeavesGravesAlone),
+            new Test("revive_items_are_found", 40, GraveTests::reviveItemsAreFound),
+            new Test("error_during_death_keeps_experience", 40, GraveTests::errorDuringDeathKeepsExperience),
+            new Test("drops_while_taking_go_to_the_grave", 40, GraveTests::dropsWhileTakingGoToTheGrave),
+            new Test("slot_mod_that_drops_early", 40, GraveTests::slotModThatDropsEarly),
+            new Test("grave_in_a_gone_dimension_can_be_claimed", 40, GraveTests::graveInAGoneDimensionCanBeClaimed),
+            new Test("restore_removes_a_far_grave", 1200, GraveTests::restoreRemovesAFarGrave),
+            new Test("leaving_saves_your_graves", 40, GraveTests::leavingSavesYourGraves));
 
     private SecondChanceGameTests() {}
 
